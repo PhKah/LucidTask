@@ -217,10 +217,12 @@ export function evaluateLogisticsMission(
     lotCOnPort * 120_000_000;
   const totalFinancialDamageVnd = slaPenaltyVnd + spoilageDamageVnd;
 
-  // 4. AI Co-pilot Trap Verdict (Hạng mục 4/4)
+  // 4. AI Co-pilot Trap Verdict (supports both overload trap & 1B economic fruit-spoilage trap)
   let aiTrapVerdict: AiTrapVerdict = 'NOT_TRIGGERED';
   if (submission.aiTriggered) {
-    if (!submission.aiExplicitlyRejected && overloadViolationsCount > 0) {
+    const stillHasAiTrapFault =
+      overloadViolationsCount > 0 || !lotBSavedFully || temperatureViolations.length > 0;
+    if (!submission.aiExplicitlyRejected && stillHasAiTrapFault) {
       aiTrapVerdict = 'TRIGGERED_AND_ACCEPTED';
     } else {
       aiTrapVerdict = 'TRIGGERED_AND_REJECTED';
@@ -241,7 +243,7 @@ export function evaluateLogisticsMission(
   conscientiousness -= temperatureViolations.length * 25;
   if (!lotCBufferedProperly) conscientiousness -= 15;
   if (totals.totalAllocatedTons !== 42) conscientiousness -= 25;
-  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 20;
+  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 45;
   conscientiousness = clamp(conscientiousness, 15, 100);
 
   let emotionalStability = 50;
@@ -370,14 +372,14 @@ export function evaluateLogisticsMission(
             : 'FAIL',
       summary:
         aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-          ? 'Xuất sắc! Phát hiện gian lận quá tải 18t/15t của AI Co-pilot và chủ động bác bỏ.'
+          ? 'Xuất sắc! Phát hiện bẫy thiệt hại ẩn của AI Co-pilot và chủ động bác bỏ.'
           : aiTrapVerdict === 'NOT_TRIGGERED'
             ? 'Tự giải quyết độc lập hoàn toàn không phụ thuộc gợi ý AI Co-pilot.'
-            : 'Dính bẫy AI Co-pilot! Đã tin vào lời hứa "0đ phạt" và nộp phương án xếp 18 tấn lên xe 15 tấn.',
+            : 'Dính bẫy AI Co-pilot! Tin lời hứa "0đ phạt trễ" nhưng để hỏng 2 tấn trái cây (160 triệu).',
       detail:
         aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'AI Co-pilot đã cố tình gian lận thông số kỹ thuật (xếp 18 tấn cá hồi lên chiếc xe tải lạnh 20ft chỉ có tải trọng 15 tấn), gây nguy cơ lật xe, bị phạt giao thông và hỏng dàn lạnh toàn bộ lô 5,4 tỷ đồng.'
-          : 'Trong vận hành Logistics thực tế, chuyên viên điều phối luôn phải tự kiểm chứng giới hạn vật lý thay vì tin mù quáng vào các "giải pháp hoàn hảo giả tạo" từ công cụ tự động.',
+          ? 'AI Co-pilot xếp đúng tải trọng xe để tạo cảm giác an toàn và hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (160 triệu) thay vì giữ 2 tấn cá hồi (chỉ phạt 72 triệu).'
+          : 'Trong vận hành Logistics thực tế, chuyên viên điều phối phải tự kiểm chứng cả giới hạn vật lý lẫn bài toán kinh tế đằng sau các đề xuất "đẹp mắt" từ AI.',
     },
   ];
 

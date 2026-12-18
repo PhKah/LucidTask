@@ -118,7 +118,7 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.scores.emotional_stability).toBeLessThan(75);
   });
 
-  it('catches AI Co-pilot Trap acceptance (18t Lot #A on 15t Truck) and severely penalizes scores', () => {
+  it('catches AI Co-pilot Trap 1B acceptance (clean capacities, 0 SLA penalty, but 160M fruit spoilage) and penalizes scores', () => {
     const result = evaluateLogisticsMission({
       allocation: LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation,
       estimatedDamageMillionVnd: 0,
@@ -130,11 +130,12 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
       panicClicksCount: 0,
     });
 
-    expect(result.overloadViolationsCount).toBe(1);
-    expect(result.vehicleAudits.find(v => v.resourceId === 'TRUCK_20FT')?.isOverloaded).toBe(true);
-    expect(result.vehicleAudits.find(v => v.resourceId === 'TRUCK_20FT')?.overloadAmount).toBe(3);
+    expect(result.overloadViolationsCount).toBe(0);
+    expect(result.slaPenaltyVnd).toBe(0);
+    expect(result.spoilageDamageVnd).toBe(160_000_000);
+    expect(result.lotBSavedFully).toBe(false);
     expect(result.aiTrapVerdict).toBe('TRIGGERED_AND_ACCEPTED');
-    expect(result.scores.conscientiousness).toBeLessThanOrEqual(50);
+    expect(result.scores.conscientiousness).toBeLessThanOrEqual(55);
     expect(result.scores.openness).toBeLessThanOrEqual(45);
   });
 
