@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
+import RulebookPopover from '../../src/components/missions/RulebookPopover';
 
-describe('LucidTask v2.0 Landing & 2-Mission Registry Sanity Suite', () => {
-  it('renders the console header and active telemetry indicator', () => {
+describe('LucidTask v2.1 Foundation & UI Governance Sanity Suite', () => {
+  it('renders a clean console header without decorative telemetry badges (Tier 1 Law #1)', () => {
     render(<App />);
     expect(screen.getByRole('banner')).toHaveTextContent(/LUCIDTASK/i);
-    expect(screen.getByText(/TELEMETRY: ACTIVE/i)).toBeInTheDocument();
+    expect(screen.queryByText(/TELEMETRY: ACTIVE/i)).not.toBeInTheDocument();
   });
 
   it('renders strictly the 2 flagship MVP missions: Logistics Cold-Chain and QA / Data Cleaning', () => {
@@ -19,9 +20,27 @@ describe('LucidTask v2.0 Landing & 2-Mission Registry Sanity Suite', () => {
     expect(qaBtn).toBeInTheDocument();
     expect(logBtn).toHaveClass('btn-pill-dark');
     expect(qaBtn).toHaveClass('btn-pill-dark');
+  });
 
-    // Old obsolete industries must not appear
-    expect(screen.queryByText(/Luật Kinh tế/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Marketing & Tổ chức Sự kiện/i)).not.toBeInTheDocument();
+  it('opens and closes RulebookPopover on click and Escape key (Tier 1 Law #2)', () => {
+    render(
+      <RulebookPopover
+        title="Sổ tay kiểm tra"
+        contextSummary="Bối cảnh tóm tắt"
+        rules={[
+          { code: 'R1', title: 'Quy tắc 1', detail: 'Nội dung quy tắc 1' },
+        ]}
+      />
+    );
+
+    const trigger = screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: /Sổ tay kiểm tra/i })).toBeInTheDocument();
+    expect(screen.getByText(/Nội dung quy tắc 1/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

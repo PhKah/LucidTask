@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 interface AppShellProps {
   industryName?: string;
@@ -16,46 +16,39 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   return (
     <div className="min-h-screen bg-white text-black flex flex-col font-roboto">
-      {/* Editorial Hard-News Header Bar */}
+      {/* Editorial Hard-News Header Bar (Decision-Only: Zero decorative badges) */}
       <header
         role="banner"
-        className="bg-night-navy text-white px-6 py-3 border-b border-black flex items-center justify-between no-print sticky top-0 z-30"
+        className="bg-night-navy text-white px-4 sm:px-6 py-2.5 border-b border-black flex items-center justify-between no-print sticky top-0 z-30"
       >
-        <div className="flex items-center gap-3">
-          <div className="w-4 h-4 bg-accent flex-shrink-0" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-3.5 h-3.5 bg-accent flex-shrink-0" />
           <button
             onClick={onResetSession}
-            className="font-black text-lg tracking-wider uppercase font-roboto text-left hover:opacity-90 flex items-center gap-2"
+            className="font-black text-base sm:text-lg tracking-wider uppercase font-roboto text-left hover:opacity-90 flex items-center gap-2 flex-shrink-0"
           >
             <span>LUCIDTASK</span>
-            <span className="text-accent text-xs font-normal">v2.0 MVP</span>
+            <span className="text-accent text-xs font-normal">v2.1</span>
           </button>
           {industryName && (
             <>
-              <span className="text-gray-500">|</span>
-              <span className="text-xs uppercase tracking-wide text-gray-200 font-bold hidden sm:inline">
+              <span className="text-gray-500 hidden sm:inline">|</span>
+              <span className="text-xs uppercase tracking-wide text-gray-200 font-bold hidden sm:inline truncate">
                 {industryName}
               </span>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded border border-gray-700">
-            <span className="w-2 h-2 rounded-full bg-live-red animate-pulse" />
-            <span className="text-gray-300 font-mono text-[11px] hidden md:inline">
-              TELEMETRY: ACTIVE (&lt;50ms)
-            </span>
-            <Activity className="w-3.5 h-3.5 text-live-red md:hidden" />
-          </div>
-
+        <div className="flex items-center gap-2 text-xs flex-shrink-0">
           {onResetSession && (
             <button
               onClick={onResetSession}
-              className="text-gray-400 hover:text-white transition-colors p-1"
+              className="inline-flex items-center gap-1.5 text-gray-200 hover:text-white transition-colors px-2.5 py-1 border border-gray-700 hover:border-white"
               title="Quay về màn hình chọn nhiệm vụ"
             >
               <RefreshCw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline font-bold">Đổi nhiệm vụ</span>
             </button>
           )}
         </div>
@@ -63,16 +56,16 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <main
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 ${
-          wideLayout ? 'max-w-[1440px]' : 'max-w-5xl'
+        className={`flex-1 w-full mx-auto px-3 sm:px-5 ${
+          wideLayout ? 'max-w-[1440px] py-3 sm:py-4' : 'max-w-5xl py-6 sm:py-8'
         }`}
       >
         {children}
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-hairline py-4 px-6 text-center text-xs text-muted-gray no-print">
-        LucidTask — Nền tảng Hướng nghiệp Thực chứng © 2026. Kiến trúc Mô phỏng Tác vụ Chủ động (Anti-Quiz).
+      <footer className="border-t border-hairline py-3 px-6 text-center text-[11px] text-muted-gray no-print">
+        LucidTask — Nền tảng Hướng nghiệp Thực chứng © 2026.
       </footer>
     </div>
   );
