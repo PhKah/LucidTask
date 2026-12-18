@@ -61,6 +61,6 @@ Mọi commit bắt buộc tuân theo định dạng chuẩn quốc tế:
    - Chạy type-check: `npm run type-check`
    - Chạy tests: `npm test`
 4. Push lên GitHub: `git push origin feat/task-workspace-ui`.
-5. Mở Pull Request trên GitHub $\rightarrow$ Điền đầy đủ Checklist trong **[PULL_REQUEST_TEMPLATE.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.github/PULL_REQUEST_TEMPLATE.md)**.
+5. Mở Pull Request trên GitHub $\rightarrow$ Điền đầy đủ Checklist trong **[PULL_REQUEST_TEMPLATE.md](./.github/PULL_REQUEST_TEMPLATE.md)**.
 6. GitHub Actions tự động kích hoạt pipeline kiểm tra:
    - Nếu CI xanh ($100\%$ pass) + Được ít nhất 1 thành viên Approve $\implies$ Tiến hành Merge vào `main`.

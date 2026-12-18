@@ -29,7 +29,9 @@ Bộ tài liệu thiết kế nền tảng của dự án được cấu trúc t
 
 ---
 
-## 3. Quản Trị Vòng Đời Dự Án & Kiểm Thử MVP (Tài Liệu Sống)
+## 3. Quản Trị Vòng Đời Dự Án, Chuẩn Thiết Kế & Kiểm Thử MVP (Tài Liệu Sống)
+- [./.AGENTS/MICROTASK_STANDARD.md](./.AGENTS/MICROTASK_STANDARD.md) — **Bộ Nguyên Tắc Chung Bất Biến** (3 Luật bản chất nghề, 4 mảng Game/Interaction/Visual/Motion & Quy tắc Quản trị Giao diện 2 Tầng cho mọi ngành tương lai).
+- [./.AGENTS/DESIGN.md](./.AGENTS/DESIGN.md) — Hệ thống Design Tokens gốc (`#ffffff`, `#fa9000`, `#c31833`, typography Roboto).
 - [./docs/README.md](./docs/README.md) — Cổng điều phối vòng đời dự án & trạng thái triển khai v2.0.
 - [./docs/validation/Validation_Plan.md](./docs/validation/Validation_Plan.md) — Kế hoạch kiểm thử MVP v2.1 (2 vòng *Build–Measure–Learn* với 15–20 HS THPT / SV năm 1, tập trung Logistics & QA/Dữ liệu).
 - [./docs/validation/OBSERVATION_LOG_TEMPLATE.md](./docs/validation/OBSERVATION_LOG_TEMPLATE.md) — Biểu mẫu phiếu quan sát thực địa duy nhất.
