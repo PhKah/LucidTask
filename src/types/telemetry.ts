@@ -1,9 +1,12 @@
 /**
- * Telemetry Event System & Payloads — LucidTask v2.0
- * Captures active manipulation, passive self-verification, and AI Co-pilot critical thinking.
+ * Telemetry Event System & Payloads — LucidTask v2.1
+ * Captures active manipulation, AI Co-pilot critical thinking, Fake Door demand (H4),
+ * and 8-hour work endurance reflection.
  */
 
 import { MissionId } from './mission';
+
+export type WorkEnduranceFeeling = 'EXCITED' | 'ACCEPTABLE' | 'EXHAUSTED';
 
 export type TelemetryEventType =
   | 'mission_started'
@@ -17,7 +20,9 @@ export type TelemetryEventType =
   | 'plan_note_updated'
   | 'stress_spike_entered'
   | 'panic_click_flag'
-  | 'mission_submitted';
+  | 'mission_submitted'
+  | 'fake_door_clicked'
+  | 'work_endurance_reflected';
 
 export interface TelemetryPayloadMap {
   mission_started: { mission_id: MissionId; time_limit_sec: number };
@@ -32,6 +37,15 @@ export interface TelemetryPayloadMap {
   stress_spike_entered: { remaining_sec: number };
   panic_click_flag: { click_rate_per_sec: number; area: string };
   mission_submitted: { mission_id: MissionId; elapsed_sec: number; composite_score: number };
+  fake_door_clicked: {
+    industry_code: string;
+    industry_name: string;
+    total_clicks_for_industry: number;
+  };
+  work_endurance_reflected: {
+    mission_id: MissionId;
+    feeling: WorkEnduranceFeeling;
+  };
 }
 
 export interface TelemetryEvent<K extends TelemetryEventType = TelemetryEventType> {
