@@ -39,6 +39,9 @@ coverage/
 .gemini
 tmp/
 
+# Cloudflare Wrangler local state
+.wrangler/
+
 # Task execution logs & local checklists
 task/
 tasks/
