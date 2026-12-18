@@ -6,12 +6,12 @@
 ---
 
 ## 1. Danh Mục Tài Liệu Bắt Buộc Đọc (Reading Dossier)
-1. [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md):
+1. [specs/UI_UX_Wireframe_Spec.md](../../specs/UI_UX_Wireframe_Spec.md):
    - Mục 4: Wireframe Màn hình 3 (Báo Cáo Đồng Thuận Phụ Huynh).
    - Mục 5: Đặc tả CSS Cho Khổ Giấy In A4 (`@page { size: A4 portrait; margin: 10mm; }`, `.no-print`).
-2. [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md):
+2. [specs/SRS.md](../../specs/SRS.md):
    - `FR-07` (Báo cáo đồng thuận 2 cột), `FR-08` (Bộ câu hỏi gợi mở thảo luận bữa tối), `FR-09` (Xuất báo cáo bản in PDF/A4), `NFR-04` (Khả năng in ấn chuẩn xác).
-3. [specs/Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md):
+3. [specs/Data_Schema_&_Seed_Data.md](../../specs/Data_Schema_&_Seed_Data.md):
    - Bảng tính chi phí lãng phí 185.000.000 VNĐ khi chọn sai ngành/bỏ học giữa chừng.
 
 ---

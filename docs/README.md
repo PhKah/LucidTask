@@ -1,7 +1,7 @@
 # TÀI LIỆU QUẢN TRỊ TIẾN TRÌNH & LỘ TRÌNH DỰ ÁN (PROJECT LIFECYCLE & EXECUTION HUB)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu thư mục:** Quản lý quy trình triển khai từng Sprint, hồ sơ thực nghiệm UAT thực địa và bản đồ phát triển tương lai (Post-MVP)  
-**Mối quan hệ với `specs/`:** [specs/](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs) lưu giữ 10 bản vẽ đặc tả kỹ thuật nền tảng (SSOT); `docs/` là nơi điều phối vòng đời thực thi theo phương pháp Agile/Scrum.
+**Mối quan hệ với `specs/`:** [specs/](../specs) lưu giữ 10 bản vẽ đặc tả kỹ thuật nền tảng v1.0 (**đã đóng băng** để gọn nhẹ cho quy mô học phần ĐMST); `docs/` là nơi điều phối tiến trình triển khai hiện tại (v2.0) và kế hoạch kiểm thử thực tế.
 
 ---
 
@@ -18,18 +18,19 @@ docs/
 │   ├── sprint_2_task_workspace.md     # [DONE] Sprint 2: Không gian Tác vụ, 2 Archetypes & Live HUD
 │   ├── sprint_3_blind_matching.md     # [DONE] Sprint 3: Radar 3 trục & Khung Ghép nối Ẩn danh
 │   ├── sprint_4_parent_alignment.md   # [DONE] Sprint 4: Báo cáo Phụ huynh & Xuất bản in A4
-│   ├── sprint_5_field_validation.md   # [DONE] Sprint 5: Thực nghiệm Thực địa ĐMST (N=25 cặp)
-│   └── sprint_6_diegetic_gamification.md # [NEW] Sprint 6: Nâng cấp Giao diện Diegetic UI & Game hóa Lao động
+│   ├── sprint_5_field_validation.md   # [IN PROGRESS] Sprint 5: Thực nghiệm MVP ĐMST (15–20 HS/SV, Build-Measure-Learn)
+│   └── sprint_6_diegetic_gamification.md # [DONE] Sprint 6: Tái thiết kế 2 nhiệm vụ Logistics & QA/Dữ liệu (v2.0)
 │
-├── validation/                        # HỒ SƠ THỰC NGHIỆM ĐMST
-│   ├── Validation_Plan.md             # Kế hoạch thực nghiệm 4 bước & kịch bản phỏng vấn
-│   ├── OBSERVATION_LOG_TEMPLATE.md    # Mẫu phiếu quan sát thực địa cho học sinh & phụ huynh
-│   └── FIELD_VALIDATION_REPORT.md     # Báo cáo tổng hợp kết quả thực nghiệm N=25 cặp (Pass H0->H3)
+├── validation/                        # HỒ SƠ THỰC NGHIỆM ĐMST (Dành cho test thật & kế hoạch)
+│   ├── Validation_Plan.md             # Kế hoạch kiểm thử v2.1 (2 vòng Build-Measure-Learn, bỏ H3)
+│   ├── OBSERVATION_LOG_TEMPLATE.md    # Mẫu phiếu quan sát thực địa duy nhất (UAT-OBS-TEMPLATE-02)
+│   └── synthetic_playtest/            # TÁCH RIÊNG: Kiểm thử giả lập UX tự động (không phải số liệu người thật)
+│       └── SYNTHETIC_PLAYTEST_LOG.md  # Nhật ký 3 vòng AI Persona soi lỗi UX trên Chrome
 │
 └── roadmap/                           # LỘ TRÌNH MỞ RỘNG TƯƠNG LAI (POST-MVP & COMMERCIAL)
     ├── post_mvp_features.md           # Kế hoạch mở rộng 20+ cụm ngành nghề, Task CMS & B2B Portal
     ├── architecture_evolution.md      # Lộ trình nâng cấp: Backend PostgreSQL, Cloud Sync, Mobile PWA
-    └── gamification_diegetic_ui_rfc.md # ĐẶC TẢ ĐỘT PHÁ: Giao diện Diegetic UI, Quẹt thẻ & Game hóa Lao động
+    └── gamification_diegetic_ui_rfc.md # ĐẶC TẢ ĐỘT PHÁ: Giao diện Diegetic UI & 5 Nguyên lý Game hóa Lao động
 ```
 
 ---

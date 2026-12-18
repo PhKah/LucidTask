@@ -66,7 +66,7 @@ flowchart TD
 
 ### 2.5. Kiến Trúc Tách Rời "Headless Engine Hook" & "Diegetic UI Skins" (Chống Phình To & Trùng Lặp Mã)
 
-Để nâng cấp giao diện sang phong cách **Game Hóa Nhập Vai (Diegetic UI)** theo [docs/roadmap/gamification_diegetic_ui_rfc.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/docs/roadmap/gamification_diegetic_ui_rfc.md) mà **không làm trùng lặp mã nguồn hoặc phá vỡ các bài kiểm thử hiện có**, hệ thống áp dụng mẫu thiết kế **Headless Hook + Pluggable View Skins**:
+Để nâng cấp giao diện sang phong cách **Game Hóa Nhập Vai (Diegetic UI)** theo [docs/roadmap/gamification_diegetic_ui_rfc.md](../docs/roadmap/gamification_diegetic_ui_rfc.md) mà **không làm trùng lặp mã nguồn hoặc phá vỡ các bài kiểm thử hiện có**, hệ thống áp dụng mẫu thiết kế **Headless Hook + Pluggable View Skins**:
 
 1. **Tầng Headless Logic (`useTriageEngine`, `useTradeOffBars`):**
    - Quản lý toàn bộ vòng đời câu hỏi, bộ đếm thời gian, độ trễ từng thao tác (`latency_ms`), trạng thái 3 thanh chỉ số đánh đổi (Chất lượng, Hài lòng Sếp/Khách, Tinh thần Giờ G) và phát sự kiện chuẩn vào `TelemetryBus`.

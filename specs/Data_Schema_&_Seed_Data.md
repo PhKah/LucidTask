@@ -1,7 +1,7 @@
 # ĐẶC TẢ CẤU TRÚC DỮ LIỆU & DỮ LIỆU MỒI (Data_Schema_&_Seed_Data.md)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu tài liệu:** Cung cấp Hợp đồng dữ liệu TypeScript và Bộ dữ liệu mồi (Seed Data) chuẩn hóa để chạy độc lập không cần backend  
-**Tài liệu Yêu cầu Tổng thể:** [SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md)  
+**Tài liệu Yêu cầu Tổng thể:** [SRS.md](./SRS.md)  
 **Phiên bản:** 2.0 (Complete Self-contained Seed Data)  
 
 ---

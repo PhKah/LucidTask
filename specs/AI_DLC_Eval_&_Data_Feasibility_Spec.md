@@ -25,7 +25,7 @@
   4. `ACTION_SUBMIT()`: Kết thúc bài test sớm.
   *(Bất kỳ hành vi click nào ngoài tập này được ghi nhận vào `unregistered_clicks` để đo độ bồn chồn).*
 - **F (Format — Định dạng Dữ liệu Bất biến):**
-  Input và Output tuân thủ 100% TypeScript Schema định nghĩa tại [Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md).
+  Input và Output tuân thủ 100% TypeScript Schema định nghĩa tại [Data_Schema_&_Seed_Data.md](./Data_Schema_&_Seed_Data.md).
 - **T (Target / Invariant Assertions — Ràng buộc Kiểm thử Bất biến):**
   - *Invariant-01:* `IF (correct_count / total_items) < 0.60 OR (total_time_spent / actions_count) < 1.2s THEN state MUST transition to EARLY_EXIT_SCREEN`.
   - *Invariant-02:* `IF state === "BLIND_MATCHING" THEN DOM MUST NOT CONTAIN any substring matching institution_name OR logo_url`.

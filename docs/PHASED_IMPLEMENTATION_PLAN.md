@@ -1,6 +1,6 @@
 # KẾ HOẠCH THỰC HIỆN THEO GIAI ĐOẠN (PHASED IMPLEMENTATION PLAN)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
-**Căn cứ lập kế hoạch:** Toàn bộ hệ thống đặc tả trong thư mục [specs/](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs)  
+**Căn cứ lập kế hoạch:** Toàn bộ hệ thống đặc tả trong thư mục [specs/](../specs)  
 **Quy chuẩn thực thi:** Mọi công việc/giai đoạn phải minh bạch 100% **Tài liệu & Dữ liệu Đầu vào** và **Sản phẩm & Tiêu chí Đầu ra** trước khi thực thi.  
 **Phiên bản:** 2.0 (Full Input-Output Specification Matrix)  
 
@@ -27,9 +27,9 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [.AGENTS/DESIGN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.AGENTS/DESIGN.md): Đọc toàn bộ quy tắc thiết kế Al Jazeera Editorial Hard-News Console, bảng mã màu gốc (`#fa9000`, `#c31833`, `#100e2f`, `#d8d8d8`, `#ffffff`, `#f9f9f9`), typography (font Roboto, không dùng sans-serif mặc định), quy cách pill button (`rounded-lg` 18px, active:scale-[0.98]) và triết lý Zero Elevation (không dùng drop-shadow).
-  - [specs/SOFTWARE_DESIGN_DOCUMENT.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SOFTWARE_DESIGN_DOCUMENT.md): Đọc Mục 1 (Kiến trúc Tổng thể & Công nghệ) và Mục 2 (Cấu trúc thư mục mã nguồn).
-  - [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md): Đọc Mục 1 (Bảng Design Tokens Tham chiếu) và Mục 5 (Đặc tả CSS Cho Khổ Giấy In A4).
+  - [.AGENTS/DESIGN.md](../.AGENTS/DESIGN.md): Đọc toàn bộ quy tắc thiết kế Al Jazeera Editorial Hard-News Console, bảng mã màu gốc (`#fa9000`, `#c31833`, `#100e2f`, `#d8d8d8`, `#ffffff`, `#f9f9f9`), typography (font Roboto, không dùng sans-serif mặc định), quy cách pill button (`rounded-lg` 18px, active:scale-[0.98]) và triết lý Zero Elevation (không dùng drop-shadow).
+  - [specs/SOFTWARE_DESIGN_DOCUMENT.md](../specs/SOFTWARE_DESIGN_DOCUMENT.md): Đọc Mục 1 (Kiến trúc Tổng thể & Công nghệ) và Mục 2 (Cấu trúc thư mục mã nguồn).
+  - [specs/UI_UX_Wireframe_Spec.md](../specs/UI_UX_Wireframe_Spec.md): Đọc Mục 1 (Bảng Design Tokens Tham chiếu) và Mục 5 (Đặc tả CSS Cho Khổ Giấy In A4).
 - **Trạng thái & Môi trường đầu vào (Preconditions):**
   - Git repository sạch sẽ, nhánh `main`.
   - Node.js v22+, npm v10+.
@@ -66,10 +66,10 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [specs/Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md): Đọc Mục 1 (TypeScript Interfaces) và Mục 2 (Dữ liệu mẫu 8 chương trình đào tạo & dữ liệu rủi ro thị trường).
-  - [specs/Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md): Đọc Mục 2 (Từ điển Sự kiện Telemetry), Mục 3 (Công thức toán học 3 trục năng lực: $S_{\text{Logic}}, S_{\text{Patience}}, S_{\text{Resilience}}$), Mục 4 (Công thức Cosine Similarity & Phạt lệch trục).
-  - [specs/QA_TEST_PLAN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/QA_TEST_PLAN.md): Đọc Mục 3 (Ma trận Ca kiểm thử Đơn vị: `UT-SCORE-01`, `UT-SCORE-02`, `UT-COSINE-01`, `UT-COSINE-02`, `UT-GATE-01`, `UT-GATE-02`, `UT-GATE-03`, `UT-BUS-01`).
-  - [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đọc Mục 2 (Ground Truth & Tiêu chuẩn chấp nhận: Độ trễ $\le 50$ms, NDCG@3 $\ge 0.85$).
+  - [specs/Data_Schema_&_Seed_Data.md](../specs/Data_Schema_&_Seed_Data.md): Đọc Mục 1 (TypeScript Interfaces) và Mục 2 (Dữ liệu mẫu 8 chương trình đào tạo & dữ liệu rủi ro thị trường).
+  - [specs/Scenario_&_Scoring_Spec.md](../specs/Scenario_&_Scoring_Spec.md): Đọc Mục 2 (Từ điển Sự kiện Telemetry), Mục 3 (Công thức toán học 3 trục năng lực: $S_{\text{Logic}}, S_{\text{Patience}}, S_{\text{Resilience}}$), Mục 4 (Công thức Cosine Similarity & Phạt lệch trục).
+  - [specs/QA_TEST_PLAN.md](../specs/QA_TEST_PLAN.md): Đọc Mục 3 (Ma trận Ca kiểm thử Đơn vị: `UT-SCORE-01`, `UT-SCORE-02`, `UT-COSINE-01`, `UT-COSINE-02`, `UT-GATE-01`, `UT-GATE-02`, `UT-GATE-03`, `UT-BUS-01`).
+  - [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](../specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đọc Mục 2 (Ground Truth & Tiêu chuẩn chấp nhận: Độ trễ $\le 50$ms, NDCG@3 $\ge 0.85$).
 - **Trạng thái đầu vào (Preconditions):**
   - Giai đoạn 0 đã hoàn thành và đạt Quality Gate 0.
 
@@ -112,10 +112,10 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [specs/Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md): Đọc Mục 2 (4 Universal Interaction Archetypes: Archetype 1 - Triage & Classify, Archetype 3 - Multi-Source Investigation).
-  - [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md): Đọc Mục 2 (Màn hình 1 - Không gian Tác vụ Thực chứng: Stepper, Live HUD, Handbook Slide-out Drawer, Stress timer indicator $\le 60$s) và Mục 4 (Màn hình Dừng Sớm Early Exit).
-  - [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md): Đọc `FR-01` (Lựa chọn ngành nghề), `FR-02` (Không gian mô phỏng tác vụ), `FR-03` (Bộ lọc sàng lọc sớm Gatekeeper), `FR-04` (Sổ tay nghiệp vụ Handbook).
-  - [.AGENTS/DESIGN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.AGENTS/DESIGN.md): Quy chuẩn thanh console tối màu `#100e2f`, logo block `#fa9000`, thẻ trắng viền hairline `#d8d8d8`.
+  - [specs/Task_Engine_Architecture.md](../specs/Task_Engine_Architecture.md): Đọc Mục 2 (4 Universal Interaction Archetypes: Archetype 1 - Triage & Classify, Archetype 3 - Multi-Source Investigation).
+  - [specs/UI_UX_Wireframe_Spec.md](../specs/UI_UX_Wireframe_Spec.md): Đọc Mục 2 (Màn hình 1 - Không gian Tác vụ Thực chứng: Stepper, Live HUD, Handbook Slide-out Drawer, Stress timer indicator $\le 60$s) và Mục 4 (Màn hình Dừng Sớm Early Exit).
+  - [specs/SRS.md](../specs/SRS.md): Đọc `FR-01` (Lựa chọn ngành nghề), `FR-02` (Không gian mô phỏng tác vụ), `FR-03` (Bộ lọc sàng lọc sớm Gatekeeper), `FR-04` (Sổ tay nghiệp vụ Handbook).
+  - [.AGENTS/DESIGN.md](../.AGENTS/DESIGN.md): Quy chuẩn thanh console tối màu `#100e2f`, logo block `#fa9000`, thẻ trắng viền hairline `#d8d8d8`.
 - **Trạng thái đầu vào (Preconditions):**
   - Giai đoạn 1 đã hoàn thành và đạt Quality Gate 1 (Động cơ và Registry sẵn sàng).
 
@@ -154,10 +154,10 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md): Đọc Mục 3 (Màn hình 2 - Bảng Ghép Nối Ẩn Danh & Hồ Sơ Năng Lực).
-  - [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md): Đọc `FR-05` (Hồ sơ năng lực 3 trục), `FR-06` (Ghép nối chương trình ẩn danh & Mở khóa thực chứng).
-  - [specs/QA_TEST_PLAN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/QA_TEST_PLAN.md): Đọc `IT-BLIND-01` (Invariant: Tên trường đại học thật tuyệt đối không được render vào DOM ở bất kỳ thẻ hay thuộc tính ẩn nào trước khi nhấn Unlock).
-  - [specs/SOFTWARE_DESIGN_DOCUMENT.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SOFTWARE_DESIGN_DOCUMENT.md): Đọc Mục 4.2 (Biểu đồ tuần tự Sequence Diagram Luồng Ghép Nối Ẩn Danh & Mở Khóa).
+  - [specs/UI_UX_Wireframe_Spec.md](../specs/UI_UX_Wireframe_Spec.md): Đọc Mục 3 (Màn hình 2 - Bảng Ghép Nối Ẩn Danh & Hồ Sơ Năng Lực).
+  - [specs/SRS.md](../specs/SRS.md): Đọc `FR-05` (Hồ sơ năng lực 3 trục), `FR-06` (Ghép nối chương trình ẩn danh & Mở khóa thực chứng).
+  - [specs/QA_TEST_PLAN.md](../specs/QA_TEST_PLAN.md): Đọc `IT-BLIND-01` (Invariant: Tên trường đại học thật tuyệt đối không được render vào DOM ở bất kỳ thẻ hay thuộc tính ẩn nào trước khi nhấn Unlock).
+  - [specs/SOFTWARE_DESIGN_DOCUMENT.md](../specs/SOFTWARE_DESIGN_DOCUMENT.md): Đọc Mục 4.2 (Biểu đồ tuần tự Sequence Diagram Luồng Ghép Nối Ẩn Danh & Mở Khóa).
 - **Trạng thái đầu vào (Preconditions):**
   - Giai đoạn 2 đã hoàn thành và đạt Quality Gate 2.
 
@@ -189,9 +189,9 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md): Đọc Mục 4 (Màn hình 3 - Báo Cáo Đồng Thuận Phụ Huynh) và Mục 5 (Đặc tả CSS Cho Khổ Giấy In A4 `@media print`).
-  - [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md): Đọc `FR-07` (Báo cáo đồng thuận phụ huynh 2 cột), `FR-08` (Bộ câu hỏi gợi mở thảo luận bữa tối), `FR-09` (Xuất báo cáo bản in PDF/A4), `NFR-04` (Khả năng in ấn chuẩn xác).
-  - [specs/Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md): Đọc bảng tính chi phí lãng phí 185.000.000 VNĐ khi chọn sai ngành.
+  - [specs/UI_UX_Wireframe_Spec.md](../specs/UI_UX_Wireframe_Spec.md): Đọc Mục 4 (Màn hình 3 - Báo Cáo Đồng Thuận Phụ Huynh) và Mục 5 (Đặc tả CSS Cho Khổ Giấy In A4 `@media print`).
+  - [specs/SRS.md](../specs/SRS.md): Đọc `FR-07` (Báo cáo đồng thuận phụ huynh 2 cột), `FR-08` (Bộ câu hỏi gợi mở thảo luận bữa tối), `FR-09` (Xuất báo cáo bản in PDF/A4), `NFR-04` (Khả năng in ấn chuẩn xác).
+  - [specs/Data_Schema_&_Seed_Data.md](../specs/Data_Schema_&_Seed_Data.md): Đọc bảng tính chi phí lãng phí 185.000.000 VNĐ khi chọn sai ngành.
 - **Trạng thái đầu vào (Preconditions):**
   - Giai đoạn 3 đã hoàn thành và đạt Quality Gate 3.
 
@@ -222,8 +222,8 @@ flowchart LR
 
 #### 1. Tài liệu & Dữ liệu Đầu vào (Inputs)
 - **Tài liệu đặc tả bắt buộc đọc:**
-  - [specs/Validation_Plan.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Validation_Plan.md): Đọc toàn bộ quy trình thực nghiệm (Pilot N=5, Nghiên cứu chính N=20–30 cặp), bảng câu hỏi Pre-test/Post-test, biên bản quan sát thực địa [Observation Log Sheet](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Validation_Plan.md#L45-L65).
-  - [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đọc Mục 4 (Khung 4 Tầng Giảm Thiểu Thiên Vị).
+  - [specs/Validation_Plan.md](../specs/Validation_Plan.md): Đọc toàn bộ quy trình thực nghiệm (Pilot N=5, Nghiên cứu chính N=20–30 cặp), bảng câu hỏi Pre-test/Post-test, biên bản quan sát thực địa [Observation Log Sheet](../specs/Validation_Plan.md#L45-L65).
+  - [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](../specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đọc Mục 4 (Khung 4 Tầng Giảm Thiểu Thiên Vị).
 - **Trạng thái đầu vào (Preconditions):**
   - Giai đoạn 4 đã hoàn thành và hệ thống đã được triển khai live trên môi trường Staging/Production (Vercel).
 

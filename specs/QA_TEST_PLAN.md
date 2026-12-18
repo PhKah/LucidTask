@@ -2,7 +2,7 @@
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu:** Định nghĩa toàn diện chiến lược kiểm thử phần mềm, bộ ca kiểm thử chuẩn (Unit/Integration/E2E) và Tiêu chuẩn Hoàn thành (Definition of Done — DoD)  
 **Tầng đặc tả:** TẦNG 3 — KIỂM CHỨNG & ĐÁNH GIÁ (Eval & Quality Gates)  
-**Tài liệu Yêu cầu Đi kèm:** [SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md) | [SOFTWARE_DESIGN_DOCUMENT.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SOFTWARE_DESIGN_DOCUMENT.md)  
+**Tài liệu Yêu cầu Đi kèm:** [SRS.md](./SRS.md) | [SOFTWARE_DESIGN_DOCUMENT.md](./SOFTWARE_DESIGN_DOCUMENT.md)  
 **Phiên bản:** 1.0 (Master QA Baseline)  
 
 ---

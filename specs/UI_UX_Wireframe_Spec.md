@@ -1,6 +1,6 @@
 # ĐẶC TẢ GIAO DIỆN & HỆ THỐNG THIẾT KẾ (UI_UX_Wireframe_Spec.md)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
-**Hệ thống Thiết kế Nền tảng:** Tích hợp trực tiếp Design System từ [.AGENTS/DESIGN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.AGENTS/DESIGN.md)  
+**Hệ thống Thiết kế Nền tảng:** Tích hợp trực tiếp Design System từ [.AGENTS/DESIGN.md](../.AGENTS/DESIGN.md)  
 **Phong cách chủ đạo:** Editorial & Workplace Console — Mặt phẳng giấy trắng nghiêm túc, mật độ thông tin cao, tương phản rõ rệt, không đổ bóng màu mè  
 **Phiên bản:** 2.0 (Design Token & Component Alignment)  
 
@@ -8,7 +8,7 @@
 
 ## 1. Bản Đồ Ánh Xạ Design Tokens (Design Tokens Mapping)
 
-Toàn bộ giao diện của LucidTask kế thừa và ánh xạ 1-1 từ bộ token định nghĩa trong [.AGENTS/DESIGN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.AGENTS/DESIGN.md):
+Toàn bộ giao diện của LucidTask kế thừa và ánh xạ 1-1 từ bộ token định nghĩa trong [.AGENTS/DESIGN.md](../.AGENTS/DESIGN.md):
 
 ### 1.1. Bảng Màu Hệ Thống (Color Palette)
 

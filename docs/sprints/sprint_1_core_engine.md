@@ -6,16 +6,16 @@
 ---
 
 ## 1. Danh Mục Tài Liệu Bắt Buộc Đọc (Reading Dossier)
-1. [specs/Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md):
+1. [specs/Data_Schema_&_Seed_Data.md](../../specs/Data_Schema_&_Seed_Data.md):
    - Mục 1: Các TypeScript Interfaces (`ITaskDefinition`, `ITelemetryEvent`, `IProgramSchema`, `IUserState`).
    - Mục 2: Dữ liệu mồi 8 chương trình đào tạo & dữ liệu thị trường lao động.
-2. [specs/Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md):
+2. [specs/Scenario_&_Scoring_Spec.md](../../specs/Scenario_&_Scoring_Spec.md):
    - Mục 2: Từ điển Sự kiện Telemetry.
    - Mục 3: Công thức toán học tính 3 trục năng lực ($S_{\text{Logic}}, S_{\text{Patience}}, S_{\text{Resilience}}$).
    - Mục 4: Công thức Cosine Similarity kết hợp phạt lệch trục $\alpha = 0.15$.
-3. [specs/QA_TEST_PLAN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/QA_TEST_PLAN.md):
+3. [specs/QA_TEST_PLAN.md](../../specs/QA_TEST_PLAN.md):
    - Mục 3: Ma trận Ca kiểm thử Đơn vị (`UT-SCORE-01`, `UT-SCORE-02`, `UT-COSINE-01`, `UT-COSINE-02`, `UT-GATE-01..03`, `UT-BUS-01`).
-4. [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md):
+4. [specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md](../../specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md):
    - Mục 2: Ground Truth và Tiêu chuẩn chấp nhận kỹ thuật (Latency $\le 50$ms, NDCG@3 $\ge 0.85$).
 
 ---
