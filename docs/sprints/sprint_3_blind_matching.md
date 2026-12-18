@@ -6,13 +6,13 @@
 ---
 
 ## 1. Danh Mục Tài Liệu Bắt Buộc Đọc (Reading Dossier)
-1. [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md):
+1. [specs/UI_UX_Wireframe_Spec.md](../../specs/UI_UX_Wireframe_Spec.md):
    - Mục 3: Wireframe Màn hình 2 (Bảng Ghép Nối Ẩn Danh & Hồ Sơ Năng Lực).
-2. [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md):
+2. [specs/SRS.md](../../specs/SRS.md):
    - `FR-05` (Hồ sơ năng lực 3 trục), `FR-06` (Ghép nối chương trình ẩn danh & Mở khóa thực chứng).
-3. [specs/QA_TEST_PLAN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/QA_TEST_PLAN.md):
+3. [specs/QA_TEST_PLAN.md](../../specs/QA_TEST_PLAN.md):
    - Ca kiểm thử bất biến `IT-BLIND-01`: Khẳng định tên trường thật tuyệt đối không tồn tại trong DOM dưới bất kỳ dạng nào trước khi người dùng kích hoạt hành động Reveal.
-4. [specs/SOFTWARE_DESIGN_DOCUMENT.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SOFTWARE_DESIGN_DOCUMENT.md):
+4. [specs/SOFTWARE_DESIGN_DOCUMENT.md](../../specs/SOFTWARE_DESIGN_DOCUMENT.md):
    - Mục 4.2: Biểu đồ tuần tự Sequence Diagram Luồng Ghép Nối Ẩn Danh & Mở Khóa.
 
 ---

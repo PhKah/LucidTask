@@ -14,16 +14,16 @@ Tài liệu này là **Bản Đặc tả Yêu cầu Phần mềm Duy nhất và 
 
 ### 1.2. Danh mục Tài liệu Chuyên biệt Đi kèm (Modular Specification Index)
 Để tránh trùng lặp nội dung, các đặc tả kỹ thuật chi tiết theo từng khía cạnh được lưu trữ tại các tài liệu chuyên biệt sau:
-1. [bare_minimum.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/bare_minimum.md): Triết lý nền tảng, 3 đứt gãy hệ thống và 6 nguyên lý bắt buộc.
-2. [PRD_MVP.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/PRD_MVP.md): Phạm vi sản phẩm, ranh giới tính năng (MoSCoW) và bài toán giá trị.
-3. [Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md): Kịch bản tác vụ thực chứng, danh mục sự kiện Telemetry và công thức toán học tính điểm.
-4. [SOFTWARE_DESIGN_DOCUMENT.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SOFTWARE_DESIGN_DOCUMENT.md): Bản vẽ thiết kế phần mềm tổng thể (HLD/LLD), biểu đồ lớp, 2 biểu đồ tuần tự và Desk Check walkthrough.
-5. [Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md): Hợp đồng dữ liệu TypeScript và bộ dữ liệu mồi (Seed Data) 8 chương trình đào tạo & thị trường lao động.
-6. [Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md): Kiến trúc động cơ tác vụ, 4 nguyên tử tương tác (Archetypes) và cấu trúc module hóa mở rộng.
-7. [UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md): Đặc tả khung giao diện (Wireframes) và hệ thống Design Tokens (Roboto, #fa9000, #c31833, Black Pills).
-8. [Validation_Plan.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/docs/validation/Validation_Plan.md): Kế hoạch thực nghiệm, kịch bản Usability Test, bảng chỉ số thành công và log quan sát thực địa.
-9. [AI_DLC_Eval_&_Data_Feasibility_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đặc tả kiểm chứng AI-DLC, khung CRAFT (Spec-as-Source), Ground Truth, ma trận Eval và khử thiên vị dữ liệu.
-10. [QA_TEST_PLAN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/QA_TEST_PLAN.md): Kế hoạch QA, ma trận Unit/Integration test cases tự động và 7 tiêu chí Definition of Done (DoD).
+1. [bare_minimum.md](./bare_minimum.md): Triết lý nền tảng, 3 đứt gãy hệ thống và 6 nguyên lý bắt buộc.
+2. [PRD_MVP.md](./PRD_MVP.md): Phạm vi sản phẩm, ranh giới tính năng (MoSCoW) và bài toán giá trị.
+3. [Scenario_&_Scoring_Spec.md](./Scenario_&_Scoring_Spec.md): Kịch bản tác vụ thực chứng, danh mục sự kiện Telemetry và công thức toán học tính điểm.
+4. [SOFTWARE_DESIGN_DOCUMENT.md](./SOFTWARE_DESIGN_DOCUMENT.md): Bản vẽ thiết kế phần mềm tổng thể (HLD/LLD), biểu đồ lớp, 2 biểu đồ tuần tự và Desk Check walkthrough.
+5. [Data_Schema_&_Seed_Data.md](./Data_Schema_&_Seed_Data.md): Hợp đồng dữ liệu TypeScript và bộ dữ liệu mồi (Seed Data) 8 chương trình đào tạo & thị trường lao động.
+6. [Task_Engine_Architecture.md](./Task_Engine_Architecture.md): Kiến trúc động cơ tác vụ, 4 nguyên tử tương tác (Archetypes) và cấu trúc module hóa mở rộng.
+7. [UI_UX_Wireframe_Spec.md](./UI_UX_Wireframe_Spec.md): Đặc tả khung giao diện (Wireframes) và hệ thống Design Tokens (Roboto, #fa9000, #c31833, Black Pills).
+8. [Validation_Plan.md](../docs/validation/Validation_Plan.md): Kế hoạch thực nghiệm, kịch bản Usability Test, bảng chỉ số thành công và log quan sát thực địa.
+9. [AI_DLC_Eval_&_Data_Feasibility_Spec.md](./AI_DLC_Eval_&_Data_Feasibility_Spec.md): Đặc tả kiểm chứng AI-DLC, khung CRAFT (Spec-as-Source), Ground Truth, ma trận Eval và khử thiên vị dữ liệu.
+10. [QA_TEST_PLAN.md](./QA_TEST_PLAN.md): Kế hoạch QA, ma trận Unit/Integration test cases tự động và 7 tiêu chí Definition of Done (DoD).
 
 ---
 
@@ -88,7 +88,7 @@ Hệ thống LucidTask MVP đáp ứng đầy đủ 9 yêu cầu chức năng c�
 ### [FR-05] Động cơ Quy đổi Điểm số Năng lực 3 Trục
 - **Mô tả:** Tính toán tự động hồ sơ năng lực thực chứng từ dữ liệu telemetry.
 - **Đầu vào:** Mảng `telemetry_stream[]` từ cả 2 chặng.
-- **Xử lý:** Áp dụng công thức toán học chuẩn hóa trong [Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md) để tính 3 chỉ số từ 0 đến 100:
+- **Xử lý:** Áp dụng công thức toán học chuẩn hóa trong [Scenario_&_Scoring_Spec.md](./Scenario_&_Scoring_Spec.md) để tính 3 chỉ số từ 0 đến 100:
   - $S_{\text{Logic}}$: Tư duy Logic & Phân tích Nguyên nhân gốc.
   - $S_{\text{Patience}}$: Độ Kiên nhẫn, Tỉ mỉ & Kỷ luật Quy tắc.
   - $S_{\text{Resilience}}$: Sức bền & Khả năng Chịu Áp lực Giờ G.
@@ -151,7 +151,7 @@ Hệ thống LucidTask MVP đáp ứng đầy đủ 9 yêu cầu chức năng c�
 - **Thiết bị hiển thị:** Đáp ứng giao diện linh hoạt (Responsive) trên màn hình Desktop ($1920\times 1080$, $1440\times 900$), Laptop ($1366\times 768$) và Tablet ($1024\times 768$).
 
 ### [NFR-06] Khả năng Mở rộng & Module hóa (Extensibility)
-- **Kiến trúc Hướng Dữ liệu:** Cho phép bổ sung cụm ngành mới bằng cách thêm file cấu hình `task.config.json` theo đúng chuẩn [Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md) mà không phải chỉnh sửa mã nguồn giao diện hay động cơ logic.
+- **Kiến trúc Hướng Dữ liệu:** Cho phép bổ sung cụm ngành mới bằng cách thêm file cấu hình `task.config.json` theo đúng chuẩn [Task_Engine_Architecture.md](./Task_Engine_Architecture.md) mà không phải chỉnh sửa mã nguồn giao diện hay động cơ logic.
 
 ---
 
@@ -161,10 +161,10 @@ Bảng ma trận dưới đây liên kết toàn bộ các khâu từ **Mục ti
 
 | Giả thuyết Nghiên cứu (Validation Plan) | Mã Yêu cầu Chức năng (FR) | Mã Yêu cầu Phi chức năng (NFR) | Tài liệu Đặc tả Chuyên biệt Tham chiếu | File / Component Kỹ thuật Đảm nhiệm |
 | :--- | :--- | :--- | :--- | :--- |
-| **$H_0$** (Sàng lọc Sớm Ma sát) | `FR-02`, `FR-03` | `NFR-01`, `NFR-03` | [Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md)<br>[Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md) | `src/components/TaskWorkspace.tsx`<br>`src/components/archetypes/TriageClassifier.tsx` |
-| **$H_2$** (Thực chứng vs Trắc nghiệm) | `FR-04`, `FR-05` | `NFR-01`, `NFR-02` | [Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md) | `src/engine/TelemetryBus.ts`<br>`src/engine/ScoringEngine.ts` |
-| **$H_1$** (Phá vỡ Định kiến Trường Top) | `FR-06` | `NFR-03`, `NFR-06` | [Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md)<br>[UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md) | `src/components/BlindMatchingCards.tsx` |
-| **$H_3$** (Đồng thuận Gia đình) | `FR-07`, `FR-08`, `FR-09` | `NFR-02`, `NFR-05` | [UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md)<br>[Data_Schema_&_Seed_Data.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Data_Schema_&_Seed_Data.md) | `src/components/ParentAlignmentKit.tsx`<br>`src/index.css` |
+| **$H_0$** (Sàng lọc Sớm Ma sát) | `FR-02`, `FR-03` | `NFR-01`, `NFR-03` | [Scenario_&_Scoring_Spec.md](./Scenario_&_Scoring_Spec.md)<br>[Task_Engine_Architecture.md](./Task_Engine_Architecture.md) | `src/components/TaskWorkspace.tsx`<br>`src/components/archetypes/TriageClassifier.tsx` |
+| **$H_2$** (Thực chứng vs Trắc nghiệm) | `FR-04`, `FR-05` | `NFR-01`, `NFR-02` | [Scenario_&_Scoring_Spec.md](./Scenario_&_Scoring_Spec.md) | `src/engine/TelemetryBus.ts`<br>`src/engine/ScoringEngine.ts` |
+| **$H_1$** (Phá vỡ Định kiến Trường Top) | `FR-06` | `NFR-03`, `NFR-06` | [Data_Schema_&_Seed_Data.md](./Data_Schema_&_Seed_Data.md)<br>[UI_UX_Wireframe_Spec.md](./UI_UX_Wireframe_Spec.md) | `src/components/BlindMatchingCards.tsx` |
+| **$H_3$** (Đồng thuận Gia đình) | `FR-07`, `FR-08`, `FR-09` | `NFR-02`, `NFR-05` | [UI_UX_Wireframe_Spec.md](./UI_UX_Wireframe_Spec.md)<br>[Data_Schema_&_Seed_Data.md](./Data_Schema_&_Seed_Data.md) | `src/components/ParentAlignmentKit.tsx`<br>`src/index.css` |
 
 ---
 

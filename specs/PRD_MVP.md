@@ -1,7 +1,7 @@
 # ĐẶC TẢ SẢN PHẨM & PHẠM VI MVP (PRD_MVP.md)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu tài liệu:** Chốt ranh giới "LÀM GÌ và CẮT BỎ CÁI GÌ" ở phiên bản đầu tiên nhằm bảo đảm tiến độ thử nghiệm  
-**Tài liệu Yêu cầu Kỹ thuật Đi kèm:** [SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md)  
+**Tài liệu Yêu cầu Kỹ thuật Đi kèm:** [SRS.md](./SRS.md)  
 **Phiên bản:** 2.0 (Streamlined Scope Definition)  
 
 ---
@@ -44,4 +44,4 @@ Phiên bản MVP **không nhằm mục đích trở thành một hệ thống th
 
 - **Thời lượng trải nghiệm hoàn chỉnh:** Toàn bộ luồng từ lúc chọn ngành đến khi in báo cáo không được vượt quá **10 phút** đối với trải nghiệm 1 ngành, và **15 phút** đối với trải nghiệm 2 ngành đối chiếu chéo.
 - **Tính độc lập của dữ liệu:** Hệ thống phải chạy được độc lập trên môi trường máy tính cục bộ (Localhost) hoặc web tĩnh (Vercel/Netlify) mà không cần cài đặt cơ sở dữ liệu SQL/NoSQL phức tạp.
-- **Tiêu chuẩn kỹ thuật chi tiết:** Toàn bộ danh mục yêu cầu chức năng (FR-01 $\rightarrow$ FR-09), yêu cầu phi chức năng (NFR-01 $\rightarrow$ NFR-06) và ma trận nghiệm thu được chuẩn hóa tại [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md).
+- **Tiêu chuẩn kỹ thuật chi tiết:** Toàn bộ danh mục yêu cầu chức năng (FR-01 $\rightarrow$ FR-09), yêu cầu phi chức năng (NFR-01 $\rightarrow$ NFR-06) và ma trận nghiệm thu được chuẩn hóa tại [specs/SRS.md](./SRS.md).

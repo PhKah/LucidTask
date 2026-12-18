@@ -1,5 +1,8 @@
 # NHẬT KÝ KIỂM THỬ GIẢ LẬP HỌC SINH THPT & VÒNG LẶP CẢI TIẾN UX LIÊN TỤC (SYNTHETIC PLAYTEST LOG)
 
+> [!NOTE]
+> **Phân biệt dữ liệu:** Đây là nhật ký **kiểm thử UX tự động trên trình duyệt Chrome bằng các tác nhân AI đóng vai học sinh THPT** (dùng để soi lỗi giao diện & luồng thao tác trước khi ra thực địa). **Đây KHÔNG phải dữ liệu khảo sát người dùng thật.** Kết quả thực nghiệm thực tế với học sinh/sinh viên sẽ được triển khai theo [../Validation_Plan.md](../Validation_Plan.md).
+
 **Dự án:** LucidTask v2.0 MVP — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mã tài liệu:** `VAL-PLAYTEST-2026-02`  
 **Giai đoạn:** Phase 2 — Synthetic High-School Playtest Loop + Continuous UX Patching  

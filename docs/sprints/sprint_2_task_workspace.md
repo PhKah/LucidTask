@@ -6,14 +6,14 @@
 ---
 
 ## 1. Danh Mục Tài Liệu Bắt Buộc Đọc (Reading Dossier)
-1. [specs/Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md):
+1. [specs/Task_Engine_Architecture.md](../../specs/Task_Engine_Architecture.md):
    - Mục 2: Đặc tả 4 Universal Interaction Archetypes (Tập trung Archetype 1 - Triage & Classify và Archetype 3 - Multi-Source Investigation).
-2. [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md):
+2. [specs/UI_UX_Wireframe_Spec.md](../../specs/UI_UX_Wireframe_Spec.md):
    - Mục 2: Wireframe Màn hình 1 (Không gian tác vụ, Stepper, Live HUD, Drawer tra cứu quy tắc).
    - Mục 4: Wireframe Màn hình Dừng Sớm (Early Exit Compass Screen).
-3. [specs/SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md):
+3. [specs/SRS.md](../../specs/SRS.md):
    - `FR-01` (Chọn ngành nghề), `FR-02` (Không gian mô phỏng), `FR-03` (Bộ lọc Early Exit), `FR-04` (Sổ tay Handbook tra cứu).
-4. [.AGENTS/DESIGN.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/.AGENTS/DESIGN.md):
+4. [.AGENTS/DESIGN.md](../../.AGENTS/DESIGN.md):
    - Quy cách Header console tối màu `#100e2f`, logo block cam `#fa9000`, thẻ trắng viền hairline `#d8d8d8`.
 
 ---

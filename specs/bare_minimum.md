@@ -1,8 +1,8 @@
 # BARE MINIMUM — DỰ ÁN LUCIDTASK
 **Mục tiêu tài liệu:** Tiêu chuẩn Cốt lõi Không Thể Cắt Giảm & Bảng Kiểm Soát Ranh Giới (Non-negotiable Cut-off Checklist)  
 **Tầng đặc tả:** TẦNG 1 — ĐỊNH HƯỚNG & PHẠM VI (Business & Scope)  
-**Tài liệu Định hướng Đi kèm:** [PRD_MVP.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/PRD_MVP.md)  
-**Chỉ mục Hệ thống:** [SPEC_INDEX.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SPEC_INDEX.md)  
+**Tài liệu Định hướng Đi kèm:** [PRD_MVP.md](./PRD_MVP.md)  
+**Chỉ mục Hệ thống:** [SPEC_INDEX.md](./SPEC_INDEX.md)  
 **Phiên bản:** 2.0  
 
 ---

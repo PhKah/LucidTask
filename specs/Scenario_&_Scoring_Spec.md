@@ -1,7 +1,7 @@
 # ĐẶC TẢ KỊCH BẢN & MA TRẬN CHẤM ĐIỂM HÀNH VI (Scenario_&_Scoring_Spec.md)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu tài liệu:** Bản đặc tả chi tiết dành cho Nhóm Soạn thảo Nội dung (Content) và Nhóm Thuật toán (Data/Scoring Engine)  
-**Tài liệu Yêu cầu Tổng thể:** [SRS.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/SRS.md)  
+**Tài liệu Yêu cầu Tổng thể:** [SRS.md](./SRS.md)  
 **Phiên bản:** 2.0 (Streamlined Domain & Math Specification)  
 
 ---
@@ -9,7 +9,7 @@
 ## 1. Kịch bản Tác vụ Chi tiết & Triết Lý Tinh Túy Game Hóa Lao Động (Core Simulation Philosophy)
 
 > **Triết Lý Cốt Lõi Tinh Túy (Universal Core Philosophy — Không áp đặt rập khuôn):**  
-> Mỗi ngành nghề có đặc tính công việc khác nhau, vì vậy LucidTask không ép mọi ngành vào chung một khuôn mẫu giao diện, mà chỉ thống nhất **5 Nguyên lý Tinh túy** (chi tiết tại [docs/roadmap/gamification_diegetic_ui_rfc.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/docs/roadmap/gamification_diegetic_ui_rfc.md#L98-L155)):
+> Mỗi ngành nghề có đặc tính công việc khác nhau, vì vậy LucidTask không ép mọi ngành vào chung một khuôn mẫu giao diện, mà chỉ thống nhất **5 Nguyên lý Tinh túy** (chi tiết tại [docs/roadmap/gamification_diegetic_ui_rfc.md](../docs/roadmap/gamification_diegetic_ui_rfc.md#L98-L155)):
 > 1. **Thao tác kiến tạo chủ động (*Active Manipulation*):** Tương tác trực tiếp trên đối tượng công việc đặc thù của nghề, tránh hỏi-đáp trắc nghiệm thụ động.
 > 2. **Vòng lặp phản hồi thích ứng theo đặc thù ngành:** Ngành có luật đúng/sai rạch ròi thì phản hồi qua quy tắc & độ khớp số liệu; Ngành có kết quả mở (Marketing, Quản trị, Sáng tạo) thì phản hồi qua sự biến động của các chỉ số đánh đổi xung đột (*Trade-off Metrics*).
 > 3. **Điểm cân bằng trừu tượng hóa (*Abstraction Sweet Spot*):** Lược bỏ kiến thức hàn lâm đại học, dẫn nhập gần gũi trong 15–30 giây (*Micro-scaffolding*), nhưng bảo toàn 100% cấu trúc tư duy của nghề.

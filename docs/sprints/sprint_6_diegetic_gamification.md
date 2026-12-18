@@ -1,18 +1,18 @@
 # HỒ SƠ ĐIỀU PHỐI: SPRINT 6 — NÂNG CẤP GIAO DIỆN DIEGETIC UI & GAME HÓA TÁC VỤ ĐỜI THƯỜNG
 **Giai đoạn:** Giai đoạn 6 (Sprint 6 — Gamification & Competitive Moat Upgrade)  
 **Thời lượng dự kiến:** 2 – 3 ngày  
-**Mục tiêu Sprint:** Chuyển hóa trải nghiệm làm bài từ giao diện nút bấm tĩnh sang **Diegetic UI (Màn hình công việc thu nhỏ)** lấy cảm hứng từ *Papers, Please*, *Reigns* và *Simulacra*, tích hợp **Hệ thống 3 Thanh Chỉ Số Đánh Đổi (Trade-off Bars)**, khung chat công việc (Zalo/Slack) và kịch bản đời thường không đòi hỏi kiến thức hàn lâm theo đúng đặc tả [gamification_diegetic_ui_rfc.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/docs/roadmap/gamification_diegetic_ui_rfc.md).
+**Mục tiêu Sprint:** Chuyển hóa trải nghiệm làm bài từ giao diện nút bấm tĩnh sang **Diegetic UI (Màn hình công việc thu nhỏ)** lấy cảm hứng từ *Papers, Please*, *Reigns* và *Simulacra*, tích hợp **Hệ thống 3 Thanh Chỉ Số Đánh Đổi (Trade-off Bars)**, khung chat công việc (Zalo/Slack) và kịch bản đời thường không đòi hỏi kiến thức hàn lâm theo đúng đặc tả [gamification_diegetic_ui_rfc.md](../roadmap/gamification_diegetic_ui_rfc.md).
 
 ---
 
 ## 1. Danh Mục Tài Liệu Bắt Buộc Đọc (Reading Dossier)
-1. [docs/roadmap/gamification_diegetic_ui_rfc.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/docs/roadmap/gamification_diegetic_ui_rfc.md):
+1. [docs/roadmap/gamification_diegetic_ui_rfc.md](../roadmap/gamification_diegetic_ui_rfc.md):
    - Toàn bộ triết lý Diegetic UI, 3 thanh chỉ số đánh đổi (Trade-off Bars), phong cách Neo-Brutalism và bảng chuyển hóa kịch bản đời thường.
-2. [specs/Task_Engine_Architecture.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Task_Engine_Architecture.md):
+2. [specs/Task_Engine_Architecture.md](../../specs/Task_Engine_Architecture.md):
    - Mục 2.5: Kiến trúc tách rời **Headless Engine Hook** (`useTriageEngine`, `useTradeOffBars`) và **Diegetic UI Skins** để không làm trùng lặp hay phình to mã nguồn.
-3. [specs/UI_UX_Wireframe_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/UI_UX_Wireframe_Spec.md):
+3. [specs/UI_UX_Wireframe_Spec.md](../../specs/UI_UX_Wireframe_Spec.md):
    - Mục 2 (Màn hình 1): Wireframe Bàn kiểm duyệt SOP 3 dòng, Khung chat công việc và 3 thanh Trade-off Bars.
-4. [specs/Scenario_&_Scoring_Spec.md](file:///Users/phamkhanh/Documents/2026.1/DMST/LucidTask/specs/Scenario_&_Scoring_Spec.md):
+4. [specs/Scenario_&_Scoring_Spec.md](../../specs/Scenario_&_Scoring_Spec.md):
    - Mục 1: Kịch bản đời thường (Đơn hàng trà sữa/thương mại điện tử lỗi nhập liệu & Phòng chat tác chiến Flash-Sale).
 
 ---
