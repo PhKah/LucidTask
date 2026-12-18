@@ -1,6 +1,7 @@
-# QUẢN LÝ SỰ THAY ĐỔI & DANH SÁCH ISSUE — LUCIDTASK v2.1 (ISSUE BACKLOG)
+# HỒ SƠ ĐIỀU PHỐI: SPRINT 7 — NÂNG CẤP UX v2.1 & QUẢN LÝ SỰ THAY ĐỔI THEO ISSUE
+**Giai đoạn:** Giai đoạn 7 (Sprint 7 — v2.1 UX Upgrade & Fake Door `H4`)  
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
-**Quy trình SCM áp dụng:** GitHub Flow + Conventional Commits ([CONTRIBUTING.md](../../CONTRIBUTING.md)) + Cloudflare Workers PR Previews  
+**Quy trình SCM áp dụng:** GitHub Flow + GitHub Issues + Conventional Commits ([CONTRIBUTING.md](../../CONTRIBUTING.md)) + Cloudflare Workers PR Previews  
 **Chuẩn thiết kế bắt buộc cho mọi Issue:** [.AGENTS/MICROTASK_STANDARD.md](../../.AGENTS/MICROTASK_STANDARD.md) & [.AGENTS/DESIGN.md](../../.AGENTS/DESIGN.md)
 
 ---
