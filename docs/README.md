@@ -1,7 +1,7 @@
 # TÀI LIỆU QUẢN TRỊ TIẾN TRÌNH & LỘ TRÌNH DỰ ÁN (PROJECT LIFECYCLE & EXECUTION HUB)
 **Dự án:** LucidTask — Nền tảng Hướng nghiệp & Trải nghiệm Tác vụ Thực chứng  
 **Mục tiêu thư mục:** Quản lý quy trình triển khai từng Sprint, hồ sơ thực nghiệm UAT thực địa và bản đồ phát triển tương lai (Post-MVP)  
-**Mối quan hệ với `specs/`:** [specs/](../specs) lưu giữ 10 bản vẽ đặc tả kỹ thuật nền tảng v1.0 (**đã đóng băng** để gọn nhẹ cho quy mô học phần ĐMST); `docs/` là nơi điều phối tiến trình triển khai hiện tại (v2.0) và kế hoạch kiểm thử thực tế.
+**Mối quan hệ với `specs/` & `.AGENTS/`:** [specs/](../specs) lưu giữ 10 bản vẽ đặc tả kỹ thuật nền tảng v1.0 (**đã đóng băng** để gọn nhẹ cho quy mô học phần ĐMST); [.AGENTS/MICROTASK_STANDARD.md](../.AGENTS/MICROTASK_STANDARD.md) khóa **Bộ Nguyên Tắc Chung Bất Biến** cho mọi nhiệm vụ & giao diện phát triển về sau; `docs/` điều phối tiến trình triển khai hiện tại (v2.0+) và kế hoạch kiểm thử thực tế.
 
 ---
 
@@ -20,6 +20,9 @@ docs/
 │   ├── sprint_4_parent_alignment.md   # [DONE] Sprint 4: Báo cáo Phụ huynh & Xuất bản in A4
 │   ├── sprint_5_field_validation.md   # [IN PROGRESS] Sprint 5: Thực nghiệm MVP ĐMST (15–20 HS/SV, Build-Measure-Learn)
 │   └── sprint_6_diegetic_gamification.md # [DONE] Sprint 6: Tái thiết kế 2 nhiệm vụ Logistics & QA/Dữ liệu (v2.0)
+│
+├── issues/                            # QUẢN LÝ SỰ THAY ĐỔI & BACKLOG ISSUE (CHANGE MANAGEMENT)
+│   └── V2_1_ISSUE_BACKLOG.md          # 5 Issue độc lập (ISS-01 → ISS-05) kèm nhánh Git & Acceptance Criteria
 │
 ├── validation/                        # HỒ SƠ THỰC NGHIỆM ĐMST (Dành cho test thật & kế hoạch)
 │   ├── Validation_Plan.md             # Kế hoạch kiểm thử v2.1 (2 vòng Build-Measure-Learn, bỏ H3)

@@ -157,6 +157,14 @@ Các kỹ thuật cụ thể đúc kết từ các game thành công (như *Nợ
 
 ---
 
-## 7. Kết Luận
-Bản RFC này định hình **Triết lý Cốt lõi Tinh túy** cho LucidTask: giữ vững 5 nguyên lý tâm lý học hành vi ở tầng nền tảng, đồng thời trao toàn quyền linh hoạt cho từng ngành nghề tự chọn giao diện và cơ chế tương tác phản ánh đúng nhất "hơi thở" riêng của nghề đó.
+## 7. Chuẩn Thiết Kế & Quản Trị Giao Diện Bắt Buộc Cho Mọi Ngành Tương Lai (SSOT)
+
+Toàn bộ các nguyên tắc thiết kế thực thi đã được chưng cất độc lập khỏi từng ngành nghề cụ thể — bao gồm **3 Luật Bản chất Nghề**, **4 Mảng Tiêu chuẩn & Ranh giới Cắt bỏ** (*Game / Interaction / Visual / Motion*), và **Quy tắc Quản trị Giao diện 2 Tầng** (*Tầng 1: 4 luật mặt tiền bất biến; Tầng 2: Mẫu 3 dòng khai báo ngân sách dữ liệu riêng cho từng nhiệm vụ*) — được lưu làm chuẩn duy nhất tại:
+
+👉 **[.AGENTS/MICROTASK_STANDARD.md](../../.AGENTS/MICROTASK_STANDARD.md)** *(đi kèm Design Tokens tại [.AGENTS/DESIGN.md](../../.AGENTS/DESIGN.md))*
+
+---
+
+## 8. Kết Luận
+Bản RFC này định hình **Triết lý Cốt lõi Tinh túy** cho LucidTask: giữ vững 5 nguyên lý tâm lý học hành vi ở tầng nền tảng kết hợp bộ chuẩn thực thi tại `.AGENTS/MICROTASK_STANDARD.md`, đồng thời trao quyền linh hoạt cho từng ngành nghề tự khai báo ngân sách dữ liệu và cơ chế tương tác phản ánh đúng nhất "hơi thở" riêng của nghề đó.
 
