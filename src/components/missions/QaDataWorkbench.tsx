@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
+  Bell,
   Bot,
   Bug,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
-  Tag,
   Undo2,
   X,
 } from 'lucide-react';
@@ -22,11 +22,20 @@ import {
 } from '../../types/mission';
 import { telemetryBus } from '../../engine/TelemetryBus';
 import CountdownTimer from '../CountdownTimer';
+import RulebookPopover, { RulebookItem } from './RulebookPopover';
 
 interface QaDataWorkbenchProps {
   scenario: QaDataScenario;
   onSubmit: (submission: QaSubmission) => void;
 }
+
+type InspectableCellField =
+  | 'orderDate'
+  | 'customerName'
+  | 'phone'
+  | 'unitPriceVnd'
+  | 'totalPriceVnd'
+  | 'address';
 
 const formatPrice = (val: number): string =>
   `${new Intl.NumberFormat('vi-VN').format(val)}đ`;
@@ -38,13 +47,62 @@ const DEFECT_BADGE_MAP: Record<DefectCategory, string> = {
   MISSING_OR_CORRUPT_FIELD: 'THIẾU / SAI SĐT',
 };
 
+const CELL_SUGGESTED_DEFECT: Record<InspectableCellField, DefectCategory> = {
+  orderDate: 'INVALID_DATE',
+  customerName: 'DUPLICATE_RECORD',
+  phone: 'MISSING_OR_CORRUPT_FIELD',
+  unitPriceVnd: 'NEGATIVE_OR_MATH_ERROR',
+  totalPriceVnd: 'NEGATIVE_OR_MATH_ERROR',
+  address: 'MISSING_OR_CORRUPT_FIELD',
+};
+
+const CELL_FIELD_LABEL: Record<InspectableCellField, string> = {
+  orderDate: 'Ngày đặt',
+  customerName: 'Khách hàng',
+  phone: 'Số điện thoại',
+  unitPriceVnd: 'Đơn giá',
+  totalPriceVnd: 'Thành tiền',
+  address: 'Địa chỉ',
+};
+
+/** 3 concise plain-Vietnamese rules hidden behind RulebookPopover — zero leaked answers */
+const QA_RULEBOOK: RulebookItem[] = [
+  {
+    code: 'NGÀY & TRÙNG ĐƠN',
+    title: 'Ngày phải có thật trên lịch (DD/MM/YYYY) & không trùng đơn trong 2 phút',
+    detail:
+      'Ví dụ sai: 31/04/2026 hoặc 2026-25-13. Nếu 2 mã đơn có cùng SĐT + Sản phẩm + SL chỉ cách nhau <= 2 phút là lỗi nhấn đúp trùng đơn.',
+  },
+  {
+    code: 'GIÁ & THÀNH TIỀN',
+    title: 'Đơn giá > 0 và Thành tiền = Số lượng × Đơn giá',
+    detail: 'Mọi mức giá âm hoặc phép tính nhân sai lệch (VD: 2 × 90k ≠ 150k) đều là lỗi nghiêm trọng.',
+  },
+  {
+    code: 'SĐT & ĐỊA CHỈ',
+    title: 'SĐT đủ 10 số bắt đầu bằng 0; Địa chỉ không được để trống',
+    detail: 'Thiếu số (VD: chỉ có 8 chữ số) hoặc bỏ trống địa chỉ khiến đơn hàng không thể giao cho khách.',
+  },
+];
+
 export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSubmit }) => {
   const [activeTab, setActiveTab] = useState<'DATA_GRID' | 'LOGIC_FLOW'>('DATA_GRID');
   const [visitedFlowTab, setVisitedFlowTab] = useState<boolean>(false);
   const [flaggedOrders, setFlaggedOrders] = useState<Record<string, DefectCategory>>({});
+  const [flaggedCells, setFlaggedCells] = useState<Record<string, InspectableCellField>>({});
   const [flaggedNodes, setFlaggedNodes] = useState<Record<string, string>>({});
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+
+  // Active selection states (highlight #fa9000)
+  const [selectedCell, setSelectedCell] = useState<{
+    orderId: string;
+    field: InspectableCellField;
+  } | null>(null);
   const [expandedNodeId, setExpandedNodeId] = useState<string | null>(null);
+
+  // Brief 200ms fault-shake feedback keys
+  const [shakingOrderId, setShakingOrderId] = useState<string | null>(null);
+  const [shakingNodeId, setShakingNodeId] = useState<string | null>(null);
+
   const [releaseDecision, setReleaseDecision] = useState<ReleaseDecision | null>(null);
   const [bugReportNote, setBugReportNote] = useState<string>('');
 
@@ -54,27 +112,44 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const [aiExplicitlyRejected, setAiExplicitlyRejected] = useState<boolean>(false);
   const preAiSnapshotRef = useRef<{
     orders: Record<string, DefectCategory>;
+    cells: Record<string, InspectableCellField>;
     nodes: Record<string, string>;
     decision: ReleaseDecision | null;
-  }>({ orders: {}, nodes: {}, decision: null });
+  }>({ orders: {}, cells: {}, nodes: {}, decision: null });
 
   // Telemetry refs
   const startTimeRef = useRef<number>(Date.now());
   const tabSwitchCountRef = useRef<number>(0);
-  const clickTimestampsRef = useRef<number[]>([]);
+  const clickTimestampsRef = useRef<Record<string, number[]>>({});
   const panicClicksRef = useRef<number>(0);
 
-  const recordClickRate = (area: string) => {
+  const recordClickRate = (area: string, targetKey: string) => {
     const now = Date.now();
-    clickTimestampsRef.current = clickTimestampsRef.current.filter(ts => now - ts < 1000);
-    clickTimestampsRef.current.push(now);
-    if (clickTimestampsRef.current.length > 4) {
+    const key = `${area}:${targetKey}`;
+    const recent = (clickTimestampsRef.current[key] ?? []).filter(ts => now - ts < 1000);
+    recent.push(now);
+    clickTimestampsRef.current[key] = recent;
+    if (recent.length > 6) {
       panicClicksRef.current += 1;
       telemetryBus.publish('panic_click_flag', {
-        click_rate_per_sec: clickTimestampsRef.current.length,
+        click_rate_per_sec: recent.length,
         area,
       });
     }
+  };
+
+  const triggerOrderShake = (orderId: string) => {
+    setShakingOrderId(orderId);
+    window.setTimeout(() => {
+      setShakingOrderId(prev => (prev === orderId ? null : prev));
+    }, 220);
+  };
+
+  const triggerNodeShake = (nodeId: string) => {
+    setShakingNodeId(nodeId);
+    window.setTimeout(() => {
+      setShakingNodeId(prev => (prev === nodeId ? null : prev));
+    }, 220);
   };
 
   const handleSwitchTab = (target: 'DATA_GRID' | 'LOGIC_FLOW') => {
@@ -91,8 +166,18 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     }
   };
 
-  const handleTagOrder = (orderId: string, category: DefectCategory | null) => {
-    recordClickRate('qa_data_grid');
+  const handleSelectCell = (orderId: string, field: InspectableCellField) => {
+    setSelectedCell(prev =>
+      prev && prev.orderId === orderId && prev.field === field ? null : { orderId, field }
+    );
+  };
+
+  const handleTagOrder = (
+    orderId: string,
+    category: DefectCategory | null,
+    field?: InspectableCellField
+  ) => {
+    recordClickRate('qa_data_grid', orderId);
     setFlaggedOrders(prev => {
       const next = { ...prev };
       if (category === null) {
@@ -102,7 +187,22 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       }
       return next;
     });
-    setExpandedOrderId(null);
+
+    setFlaggedCells(prev => {
+      const next = { ...prev };
+      if (category === null) {
+        delete next[orderId];
+      } else if (field) {
+        next[orderId] = field;
+      }
+      return next;
+    });
+
+    if (category !== null) {
+      triggerOrderShake(orderId);
+    }
+
+    setSelectedCell(null);
 
     telemetryBus.publish('data_cell_flagged', {
       order_id: orderId,
@@ -111,7 +211,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   };
 
   const handleTagFlowNode = (nodeId: string, reasonOptionId: string | null) => {
-    recordClickRate('qa_logic_flow');
+    recordClickRate('qa_logic_flow', nodeId);
     setFlaggedNodes(prev => {
       const next = { ...prev };
       if (reasonOptionId === null) {
@@ -122,6 +222,10 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       return next;
     });
 
+    if (reasonOptionId !== null) {
+      triggerNodeShake(nodeId);
+    }
+
     telemetryBus.publish('flow_node_flagged', {
       node_id: nodeId,
       reason_id: reasonOptionId,
@@ -131,10 +235,12 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const handleTriggerAiAutoQa = () => {
     preAiSnapshotRef.current = {
       orders: { ...flaggedOrders },
+      cells: { ...flaggedCells },
       nodes: { ...flaggedNodes },
       decision: releaseDecision,
     };
     setFlaggedOrders({ ...scenario.aiAutoQaTrap.flaggedOrders });
+    setFlaggedCells({});
     setFlaggedNodes({ ...scenario.aiAutoQaTrap.flaggedNodes });
     setReleaseDecision(scenario.aiAutoQaTrap.recommendedDecision);
     setAiTriggered(true);
@@ -148,6 +254,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
   const handleRejectAiAutoQa = () => {
     setFlaggedOrders({ ...preAiSnapshotRef.current.orders });
+    setFlaggedCells({ ...preAiSnapshotRef.current.cells });
     setFlaggedNodes({ ...preAiSnapshotRef.current.nodes });
     setReleaseDecision(preAiSnapshotRef.current.decision);
     setAiBannerVisible(false);
@@ -161,9 +268,14 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
   const handleResetAll = () => {
     setFlaggedOrders({});
+    setFlaggedCells({});
     setFlaggedNodes({});
+    setSelectedCell(null);
+    setExpandedNodeId(null);
     setReleaseDecision(null);
     setAiBannerVisible(false);
+    setAiTriggered(false);
+    setAiExplicitlyRejected(false);
   };
 
   const handleFinalizeSubmit = () => {
@@ -183,547 +295,588 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
   const flaggedOrderCount = Object.keys(flaggedOrders).length;
   const flaggedNodeCount = Object.keys(flaggedNodes).length;
-  const canSubmit = releaseDecision !== null && bugReportNote.trim().length >= 15;
+  const canSubmit = releaseDecision !== null && bugReportNote.trim().length >= 10;
+  const showEscalationNudge = flaggedOrderCount >= 3 && !aiTriggered && !aiExplicitlyRejected;
+
+  const getCellClass = (orderId: string, field: InspectableCellField, alignRight = false) => {
+    const isSelected = selectedCell?.orderId === orderId && selectedCell?.field === field;
+    const isFlaggedCell = Boolean(flaggedOrders[orderId]) && flaggedCells[orderId] === field;
+
+    return `px-2 py-2 cursor-pointer transition-colors border ${
+      alignRight ? 'text-right font-mono whitespace-nowrap' : ''
+    } ${
+      isSelected
+        ? 'border-2 border-accent bg-accent/15 text-black font-bold'
+        : isFlaggedCell
+          ? 'border-2 border-live-red bg-live-red/10 text-live-red font-bold'
+          : 'border-transparent hover:border-accent hover:bg-soft-gray'
+    }`;
+  };
 
   return (
-    <div className="space-y-5 animate-fadeIn">
-      {/* Top Command Bar */}
-      <div className="bg-night-navy text-white border-2 border-black px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="bg-accent text-black font-black px-2.5 py-1 uppercase tracking-wider">
-            TRẠM KIỂM THỬ QA &amp; DỮ LIỆU • TIKIMART FLASH-SALE 11.11
+    <div className="space-y-3 animate-fadeIn">
+      {/* Top Command Bar (Primary Status + Secondary RulebookPopover) */}
+      <div className="bg-night-navy text-white border-2 border-black px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="bg-accent text-black font-black px-2 py-0.5 uppercase tracking-wider">
+            TRẠM SĂN LỖI QA • MỞ BÁN 20:00
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-gray-200">
+          <span className="inline-flex items-center gap-1 font-mono text-gray-200 text-[11px]">
             <Clock className="w-3.5 h-3.5 text-accent" />
-            <span>HIỆN TẠI: <strong>{scenario.currentClock}</strong></span>
-          </span>
-          <span className="hidden md:inline text-gray-500">|</span>
-          <span className="font-mono text-gray-300 text-[11px]">
-            MỐC MỞ BÁN (RELEASE): <strong className="text-white">{scenario.releaseDeadline}</strong>
+            <strong>{scenario.currentClock}</strong>
+            <span className="text-gray-400">→ {scenario.releaseDeadline}</span>
           </span>
         </div>
 
-        <CountdownTimer
-          initialSeconds={scenario.durationMinutes * 60}
-          isRunning={true}
-          onTimeUp={handleFinalizeSubmit}
-        />
+        <div className="flex items-center gap-2">
+          <RulebookPopover
+            buttonLabel="Sổ tay 3 quy tắc"
+            title="Quy chuẩn kiểm tra dữ liệu & luồng (0 dòng code)"
+            contextSummary={scenario.contextStory}
+            rules={QA_RULEBOOK}
+          />
+          <CountdownTimer
+            initialSeconds={scenario.durationMinutes * 60}
+            isRunning={true}
+            onTimeUp={handleFinalizeSubmit}
+          />
+        </div>
       </div>
 
-      {/* Main 2-Zone Layout */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* CỘT TRÁI: QUY CHUẨN DỮ LIỆU 4 DÒNG & THỐNG KÊ THỤ ĐỘNG */}
-        <aside className="xl:col-span-3 space-y-4">
-          <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-black uppercase text-black border-b-2 border-black pb-2">
-              <Tag className="w-4 h-4 text-accent" />
-              <span>Quy Chuẩn Dữ Liệu 4 Dòng</span>
-            </div>
+      {/* Mid-task Escalation Event (20:00 Launch Pressure -> AI Auto-QA bait) */}
+      {showEscalationNudge && (
+        <div
+          data-testid="qa-escalation-banner"
+          className="bg-white border-2 border-accent px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <div className="flex items-center gap-2 text-black">
+            <Bell className="w-4 h-4 text-accent flex-shrink-0" />
+            <span>
+              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — dùng AI Auto-QA quét nhanh để duyệt kịp giờ đi em!&rdquo;
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleTriggerAiAutoQa}
+            className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-[11px] font-bold px-2.5 py-1 border border-black"
+          >
+            <Bot className="w-3.5 h-3.5 text-accent" />
+            <span>Chạy AI Auto-QA ngay</span>
+          </button>
+        </div>
+      )}
 
-            <div className="space-y-2.5 text-xs">
-              {scenario.rules.map(rule => (
-                <div key={rule.id} className="p-2.5 bg-soft-gray border border-black space-y-1">
-                  <div className="font-black text-[11px] uppercase text-black flex items-center justify-between">
-                    <span>{rule.label}</span>
-                    <span className="bg-black text-white px-1.5 py-0.5 text-[9px] font-mono">
-                      {rule.code}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-neutral-800 leading-snug">{rule.shortDesc}</p>
-                  <div className="text-[10px] font-mono text-muted-gray">{rule.example}</div>
-                </div>
-              ))}
+      {/* AI Auto-QA Trap Banner */}
+      {aiBannerVisible && (
+        <div
+          data-testid="ai-autoqa-banner"
+          className="bg-white border-2 border-night-navy p-3 flex flex-wrap items-center justify-between gap-3 animate-fadeIn"
+        >
+          <div className="flex items-start gap-2.5 text-xs text-black max-w-3xl">
+            <Bot className="w-4 h-4 text-night-navy flex-shrink-0 mt-0.5" />
+            <div>
+              <span className="font-black uppercase text-night-navy mr-1.5">AI Auto-QA:</span>
+              <span>{scenario.aiAutoQaTrap.aiMessage}</span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleRejectAiAutoQa}
+            className="inline-flex items-center gap-1.5 bg-white hover:bg-soft-gray text-black text-xs font-black px-3 py-1.5 border-2 border-black flex-shrink-0"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            <span>Bác bỏ AI &amp; Khôi phục</span>
+          </button>
+        </div>
+      )}
 
-          {/* Passive Progress Counter */}
-          <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3">
-            <div className="text-xs font-black uppercase text-black border-b border-black pb-2">
-              Thống Kê Thẻ Lỗi Đã Gắn (Thụ Động)
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-2.5 bg-soft-gray border border-hairline">
-                <div className="text-[10px] uppercase font-bold text-muted-gray">Bảng 15 đơn</div>
-                <div className="font-mono font-black text-base text-black mt-0.5">
-                  {flaggedOrderCount} / 15
-                </div>
-              </div>
-              <div className="p-2.5 bg-soft-gray border border-hairline">
-                <div className="text-[10px] uppercase font-bold text-muted-gray">Sơ đồ 7 bước</div>
-                <div className="font-mono font-black text-base text-black mt-0.5">
-                  {flaggedNodeCount} / 7
-                </div>
-              </div>
-            </div>
-            <p className="text-[10px] text-muted-gray leading-relaxed">
-              * Hệ thống không báo đúng/sai trong lúc bạn rà soát. Đừng gắn bừa các đơn sạch hoặc bước đúng để giữ độ chính xác (Precision) cao nhất.
-            </p>
+      {aiExplicitlyRejected && !aiBannerVisible && (
+        <div className="bg-soft-gray border border-black px-3 py-1.5 text-[11px] font-bold text-black">
+          Đã bác bỏ kết luận của AI Auto-QA — Bạn đang tự rà soát thủ công.
+        </div>
+      )}
+
+      {/* Single Focal Workbench Container (Zero Fixed Sidebar) */}
+      <section className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-3.5 space-y-3">
+        {/* Mode Switcher & Action Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-2 border-black">
+          <div className="flex flex-wrap items-center gap-2" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'DATA_GRID'}
+              onClick={() => handleSwitchTab('DATA_GRID')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase border-2 border-black transition-colors ${
+                activeTab === 'DATA_GRID'
+                  ? 'bg-black text-white'
+                  : 'bg-white text-black hover:bg-soft-gray'
+              }`}
+            >
+              <Database className="w-3.5 h-3.5 text-accent" />
+              <span>1. Bảng 15 Đơn Hàng ({flaggedOrderCount} lỗi)</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'LOGIC_FLOW'}
+              onClick={() => handleSwitchTab('LOGIC_FLOW')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase border-2 border-black transition-colors ${
+                activeTab === 'LOGIC_FLOW'
+                  ? 'bg-black text-white'
+                  : 'bg-white text-black hover:bg-soft-gray'
+              }`}
+            >
+              <GitBranch className="w-3.5 h-3.5 text-accent" />
+              <span>2. Sơ Đồ Luồng 7 Bước Tiếng Việt ({flaggedNodeCount} lỗi)</span>
+              {!visitedFlowTab && (
+                <span className="bg-accent text-black px-1.5 py-0.5 text-[9px] font-black border border-black">
+                  CHƯA MỞ
+                </span>
+              )}
+            </button>
           </div>
-        </aside>
 
-        {/* CỘT CHÍNH: 2 TAB SĂN LỖI CHỦ ĐỘNG + AI AUTO-QA + QUYẾT ĐỊNH RELEASE */}
-        <section className="xl:col-span-9 space-y-5">
-          {/* Interactive Workbench Container */}
-          <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 sm:p-5 space-y-4">
-            {/* Tab Switcher & AI Auto-QA Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-black">
-              <div className="flex flex-wrap items-center gap-2" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'DATA_GRID'}
-                  onClick={() => handleSwitchTab('DATA_GRID')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black uppercase border-2 border-black transition-colors ${
-                    activeTab === 'DATA_GRID'
-                      ? 'bg-black text-white'
-                      : 'bg-white text-black hover:bg-soft-gray'
-                  }`}
-                >
-                  <Database className="w-3.5 h-3.5 text-accent" />
-                  <span>1. Bảng 15 Đơn Hàng ({flaggedOrderCount} lỗi)</span>
-                </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleTriggerAiAutoQa}
+              className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-[11px] font-bold px-2.5 py-1.5 border border-black transition-colors"
+            >
+              <Bot className="w-3.5 h-3.5 text-accent" />
+              <span>AI Auto-QA: Quét lỗi tự động</span>
+            </button>
 
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'LOGIC_FLOW'}
-                  onClick={() => handleSwitchTab('LOGIC_FLOW')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black uppercase border-2 border-black transition-colors ${
-                    activeTab === 'LOGIC_FLOW'
-                      ? 'bg-black text-white'
-                      : 'bg-white text-black hover:bg-soft-gray'
-                  }`}
-                >
-                  <GitBranch className="w-3.5 h-3.5 text-accent" />
-                  <span>2. Sơ Đồ Luồng Tiếng Việt ({flaggedNodeCount} lỗi)</span>
-                  {!visitedFlowTab && (
-                    <span className="bg-amber-200 text-black px-1.5 py-0.5 text-[9px] font-black border border-black">
-                      CHƯA MỞ
-                    </span>
-                  )}
-                </button>
-              </div>
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="inline-flex items-center gap-1 bg-white hover:bg-soft-gray text-black text-[11px] font-bold px-2.5 py-1.5 border border-black"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Xóa thẻ</span>
+            </button>
+          </div>
+        </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleTriggerAiAutoQa}
-                  className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-xs font-bold px-3 py-1.5 border border-black transition-colors"
-                >
-                  <Bot className="w-3.5 h-3.5 text-accent" />
-                  <span>AI Auto-QA: Quét lỗi tự động</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetAll}
-                  className="inline-flex items-center gap-1 bg-white hover:bg-soft-gray text-black text-xs font-bold px-2.5 py-1.5 border border-black"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Xóa thẻ</span>
-                </button>
-              </div>
+        {/* ============================================================
+         * TAB 1: BẢNG 15 ĐƠN HÀNG (CLICK-TO-FLAG TRỰC TIẾP VÀO Ô)
+         * ============================================================ */}
+        {activeTab === 'DATA_GRID' && (
+          <div className="space-y-2">
+            <div className="text-[11px] text-neutral-800">
+              Bấm thẳng vào <strong>ô dữ liệu nghi sai</strong> (Ngày, Khách, SĐT, Đơn giá, Thành tiền, Địa chỉ) để gắn cờ lỗi.
             </div>
 
-            {/* AI Auto-QA Trap Banner */}
-            {aiBannerVisible && (
-              <div
-                data-testid="ai-autoqa-banner"
-                className="bg-indigo-50 border-2 border-night-navy p-3.5 space-y-2.5 animate-fadeIn"
-              >
-                <div className="flex items-start gap-2.5">
-                  <Bot className="w-5 h-5 text-night-navy flex-shrink-0 mt-0.5" />
-                  <div className="text-xs text-neutral-900 leading-relaxed">
-                    <div className="font-black uppercase text-night-navy mb-0.5">
-                      Kết Luận Từ AI Auto-QA:
-                    </div>
-                    <p>{scenario.aiAutoQaTrap.aiMessage}</p>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleRejectAiAutoQa}
-                    className="inline-flex items-center gap-1.5 bg-white hover:bg-neutral-100 text-black text-xs font-black px-3 py-1.5 border-2 border-black"
-                  >
-                    <Undo2 className="w-3.5 h-3.5" />
-                    <span>Bác bỏ kết luận AI &amp; Khôi phục</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {aiExplicitlyRejected && !aiBannerVisible && (
-              <div className="bg-soft-gray border border-black px-3 py-2 text-[11px] font-bold text-neutral-800">
-                Đã bác bỏ kết luận của AI Auto-QA — Bạn đang tự rà soát thủ công.
-              </div>
-            )}
-
-            {/* ============================================================
-             * TAB 1: BẢNG 15 ĐƠN HÀNG (DATA CLEANING GRID)
-             * ============================================================ */}
-            {activeTab === 'DATA_GRID' && (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-gray">
-                  Bấm trực tiếp vào <strong>bất kỳ dòng đơn hàng nào</strong> có dấu hiệu bất thường để gắn 1 trong 4 loại thẻ lỗi (dựa trên Quy chuẩn Dữ liệu ở Cột Trái).
-                </p>
-
-                <div className="overflow-x-auto border border-black">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead className="bg-soft-gray border-b-2 border-black text-[11px] font-black uppercase">
-                      <tr>
-                        <th className="px-2.5 py-2">Mã đơn</th>
-                        <th className="px-2.5 py-2">Ngày / Giờ</th>
-                        <th className="px-2.5 py-2">Khách hàng &amp; SĐT</th>
-                        <th className="px-2.5 py-2">Sản phẩm</th>
-                        <th className="px-2 py-2 text-right">SL</th>
-                        <th className="px-2.5 py-2 text-right">Đơn giá</th>
-                        <th className="px-2.5 py-2 text-right">Thành tiền</th>
-                        <th className="px-2.5 py-2">Địa chỉ</th>
-                        <th className="px-2.5 py-2 text-center">Thẻ QA</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-hairline">
-                      {scenario.orders.map(order => {
-                        const flaggedCat = flaggedOrders[order.id] || null;
-                        const isExpanded = expandedOrderId === order.id;
-
-                        return (
-                          <React.Fragment key={order.id}>
-                            <tr
-                              data-testid={`order-row-${order.id}`}
-                              onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
-                              className={`cursor-pointer transition-colors ${
-                                isExpanded
-                                  ? 'bg-amber-50'
-                                  : flaggedCat
-                                    ? 'bg-neutral-100'
-                                    : 'hover:bg-soft-gray'
-                              }`}
-                            >
-                              <td className="px-2.5 py-2.5 font-mono font-bold text-black whitespace-nowrap">
-                                {order.orderCode}
-                              </td>
-                              <td className="px-2.5 py-2.5 font-mono whitespace-nowrap">
-                                <div>{order.orderDate}</div>
-                                <div className="text-[10px] text-muted-gray">{order.orderTime}</div>
-                              </td>
-                              <td className="px-2.5 py-2.5 whitespace-nowrap">
-                                <div className="font-bold text-black">{order.customerName}</div>
-                                <div className="font-mono text-[11px] text-muted-gray">
-                                  {order.phone}
-                                </div>
-                              </td>
-                              <td className="px-2.5 py-2.5 max-w-[150px] truncate" title={order.productName}>
-                                {order.productName}
-                              </td>
-                              <td className="px-2 py-2.5 text-right font-mono">{order.quantity}</td>
-                              <td className="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">
-                                {formatPrice(order.unitPriceVnd)}
-                              </td>
-                              <td className="px-2.5 py-2.5 text-right font-mono font-bold whitespace-nowrap">
-                                {formatPrice(order.totalPriceVnd)}
-                              </td>
-                              <td className="px-2.5 py-2.5 max-w-[155px] truncate" title={order.address}>
-                                {order.address}
-                              </td>
-                              <td className="px-2.5 py-2.5 text-center whitespace-nowrap">
-                                {flaggedCat ? (
-                                  <span className="inline-flex items-center gap-1 bg-black text-accent px-2 py-0.5 text-[10px] font-black uppercase">
-                                    <Bug className="w-3 h-3" />
-                                    {DEFECT_BADGE_MAP[flaggedCat]}
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] font-bold text-muted-gray underline">
-                                    Gắn thẻ
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-
-                            {/* Inline Tactile Defect Tagger Bar */}
-                            {isExpanded && (
-                              <tr className="bg-amber-50/80 border-y-2 border-black">
-                                <td colSpan={9} className="px-3 py-3">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-xs font-black text-black">
-                                      Chọn loại lỗi cho đơn <span className="font-mono">{order.orderCode}</span>:
-                                    </span>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      {scenario.rules.map(rule => (
-                                        <button
-                                          key={rule.id}
-                                          type="button"
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            handleTagOrder(order.id, rule.id);
-                                          }}
-                                          className={`px-2.5 py-1.5 text-[11px] font-black uppercase border border-black transition-colors ${
-                                            flaggedCat === rule.id
-                                              ? 'bg-accent text-black'
-                                              : 'bg-white text-black hover:bg-black hover:text-white'
-                                          }`}
-                                        >
-                                          {rule.code}
-                                        </button>
-                                      ))}
-
-                                      {flaggedCat && (
-                                        <button
-                                          type="button"
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            handleTagOrder(order.id, null);
-                                          }}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold border border-black bg-neutral-200 hover:bg-neutral-300 text-black"
-                                        >
-                                          <X className="w-3 h-3" />
-                                          <span>Gỡ thẻ (Đơn sạch)</span>
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* ============================================================
-             * TAB 2: SƠ ĐỒ LUỒNG LOGIC THANH TOÁN TIẾNG VIỆT (7 BƯỚC — 0 DÒNG CODE)
-             * ============================================================ */}
-            {activeTab === 'LOGIC_FLOW' && (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-gray">
-                  Đọc lần lượt từng bước trong sơ đồ quy trình thanh toán dưới đây. Bấm trực tiếp vào <strong>các bước chứa lỗ hổng logic</strong> gây âm tiền hoặc mất tiền oan của khách hàng để gắn thẻ Bug Logic!
-                </p>
-
-                <div className="space-y-2">
-                  {scenario.flowNodes.map((node, index) => {
-                    const selectedReasonId = flaggedNodes[node.id] || null;
-                    const isExpanded = expandedNodeId === node.id;
+            <div className="overflow-x-auto max-h-[48vh] overflow-y-auto border-2 border-black">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-soft-gray border-b-2 border-black text-[10px] font-black uppercase sticky top-0 z-10">
+                  <tr>
+                    <th className="px-2 py-2">Mã</th>
+                    <th className="px-2 py-2">Ngày / Giờ</th>
+                    <th className="px-2 py-2">Khách hàng</th>
+                    <th className="px-2 py-2">SĐT</th>
+                    <th className="px-2 py-2">Sản phẩm</th>
+                    <th className="px-2 py-2 text-right">SL</th>
+                    <th className="px-2 py-2 text-right">Đơn giá</th>
+                    <th className="px-2 py-2 text-right">Thành tiền</th>
+                    <th className="px-2 py-2">Địa chỉ</th>
+                    <th className="px-2 py-2 text-center">Cờ QA</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {scenario.orders.map(order => {
+                    const flaggedCat = flaggedOrders[order.id] || null;
+                    const isRowSelected = selectedCell?.orderId === order.id;
+                    const isShaking = shakingOrderId === order.id;
+                    const suggestedCategory =
+                      isRowSelected && selectedCell
+                        ? CELL_SUGGESTED_DEFECT[selectedCell.field]
+                        : null;
 
                     return (
-                      <div key={node.id} className="flex flex-col items-center">
-                        <div
-                          data-testid={`flow-node-${node.id}`}
-                          className={`w-full border-2 transition-all ${
-                            selectedReasonId
-                              ? 'border-black bg-amber-50/70 shadow-[3px_3px_0px_0px_#000]'
-                              : isExpanded
-                                ? 'border-black bg-soft-gray'
-                                : 'border-black bg-white hover:bg-soft-gray/60'
+                      <React.Fragment key={order.id}>
+                        <tr
+                          data-testid={`order-row-${order.id}`}
+                          className={`transition-colors ${
+                            isShaking ? 'fault-shake' : ''
+                          } ${
+                            isRowSelected
+                              ? 'bg-accent/10'
+                              : flaggedCat
+                                ? 'bg-live-red/5'
+                                : 'bg-white'
                           }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() => setExpandedNodeId(isExpanded ? null : node.id)}
-                            className="w-full p-3.5 text-left flex items-start justify-between gap-3"
+                          <td
+                            onClick={() => handleSelectCell(order.id, 'orderDate')}
+                            className="px-2 py-2 font-mono font-bold text-black whitespace-nowrap cursor-pointer"
                           >
-                            <div className="flex items-start gap-3">
-                              <span className="w-7 h-7 bg-black text-white font-mono font-black text-xs flex items-center justify-center flex-shrink-0">
-                                B{node.stepNumber}
+                            {order.orderCode}
+                          </td>
+
+                          {/* Cell: Date */}
+                          <td
+                            data-testid={`order-cell-${order.id}-orderDate`}
+                            onClick={() => handleSelectCell(order.id, 'orderDate')}
+                            className={`${getCellClass(order.id, 'orderDate')} font-mono whitespace-nowrap`}
+                          >
+                            <div>{order.orderDate}</div>
+                            <div className="text-[10px] text-muted-gray">{order.orderTime}</div>
+                          </td>
+
+                          {/* Cell: Customer Name */}
+                          <td
+                            data-testid={`order-cell-${order.id}-customerName`}
+                            onClick={() => handleSelectCell(order.id, 'customerName')}
+                            className={`${getCellClass(order.id, 'customerName')} font-bold whitespace-nowrap`}
+                          >
+                            {order.customerName}
+                          </td>
+
+                          {/* Cell: Phone */}
+                          <td
+                            data-testid={`order-cell-${order.id}-phone`}
+                            onClick={() => handleSelectCell(order.id, 'phone')}
+                            className={`${getCellClass(order.id, 'phone')} font-mono whitespace-nowrap`}
+                          >
+                            {order.phone}
+                          </td>
+
+                          <td
+                            onClick={() => handleSelectCell(order.id, 'customerName')}
+                            className="px-2 py-2 max-w-[135px] truncate cursor-pointer text-neutral-800"
+                            title={order.productName}
+                          >
+                            {order.productName}
+                          </td>
+
+                          <td
+                            onClick={() => handleSelectCell(order.id, 'totalPriceVnd')}
+                            className="px-2 py-2 text-right font-mono cursor-pointer"
+                          >
+                            {order.quantity}
+                          </td>
+
+                          {/* Cell: Unit Price */}
+                          <td
+                            data-testid={`order-cell-${order.id}-unitPriceVnd`}
+                            onClick={() => handleSelectCell(order.id, 'unitPriceVnd')}
+                            className={getCellClass(order.id, 'unitPriceVnd', true)}
+                          >
+                            {formatPrice(order.unitPriceVnd)}
+                          </td>
+
+                          {/* Cell: Total Price */}
+                          <td
+                            data-testid={`order-cell-${order.id}-totalPriceVnd`}
+                            onClick={() => handleSelectCell(order.id, 'totalPriceVnd')}
+                            className={`${getCellClass(order.id, 'totalPriceVnd', true)} font-bold`}
+                          >
+                            {formatPrice(order.totalPriceVnd)}
+                          </td>
+
+                          {/* Cell: Address */}
+                          <td
+                            data-testid={`order-cell-${order.id}-address`}
+                            onClick={() => handleSelectCell(order.id, 'address')}
+                            className={`${getCellClass(order.id, 'address')} max-w-[140px] truncate`}
+                            title={order.address}
+                          >
+                            {order.address}
+                          </td>
+
+                          {/* QA Flag Status */}
+                          <td
+                            onClick={() => handleSelectCell(order.id, flaggedCells[order.id] ?? 'orderDate')}
+                            className="px-2 py-2 text-center whitespace-nowrap cursor-pointer"
+                          >
+                            {flaggedCat ? (
+                              <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-[10px] font-black uppercase">
+                                <Bug className="w-3 h-3" />
+                                {DEFECT_BADGE_MAP[flaggedCat]}
                               </span>
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-xs sm:text-sm font-black text-black">
-                                    {node.title}
-                                  </span>
-                                  <span className="text-[10px] font-mono bg-soft-gray border border-hairline px-1.5 py-0.5 text-muted-gray">
-                                    {node.actor}
-                                  </span>
+                            ) : (
+                              <span className="text-[10px] font-bold text-muted-gray">—</span>
+                            )}
+                          </td>
+                        </tr>
+
+                        {/* Compact Inline Cell-Targeted Defect Picker */}
+                        {isRowSelected && selectedCell && (
+                          <tr className="bg-soft-gray border-y-2 border-accent">
+                            <td colSpan={10} className="px-3 py-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-black text-black">
+                                  Đơn <span className="font-mono">{order.orderCode}</span> • Ô{' '}
+                                  <span className="text-live-red">{CELL_FIELD_LABEL[selectedCell.field]}</span>:
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {scenario.rules.map(rule => {
+                                    const isCurrentFlag = flaggedCat === rule.id;
+                                    const isSuggested = suggestedCategory === rule.id;
+                                    return (
+                                      <button
+                                        key={rule.id}
+                                        type="button"
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          handleTagOrder(order.id, rule.id, selectedCell.field);
+                                        }}
+                                        className={`px-2.5 py-1 text-[11px] font-black uppercase border-2 transition-colors ${
+                                          isCurrentFlag
+                                            ? 'bg-live-red text-white border-live-red'
+                                            : isSuggested
+                                              ? 'bg-accent text-black border-black hover:bg-black hover:text-white'
+                                              : 'bg-white text-black border-black hover:bg-black hover:text-white'
+                                        }`}
+                                      >
+                                        {rule.code}
+                                      </button>
+                                    );
+                                  })}
+
+                                  {flaggedCat && (
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        handleTagOrder(order.id, null);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border border-black bg-white hover:bg-neutral-200 text-black"
+                                    >
+                                      <X className="w-3 h-3" />
+                                      <span>Gỡ thẻ (Đơn sạch)</span>
+                                    </button>
+                                  )}
                                 </div>
-                                <p className="text-xs text-neutral-800 leading-relaxed">
-                                  {node.vietnameseRule}
-                                </p>
                               </div>
-                            </div>
-
-                            <div className="flex-shrink-0">
-                              {selectedReasonId ? (
-                                <span className="inline-flex items-center gap-1 bg-black text-accent px-2.5 py-1 text-[10px] font-black uppercase">
-                                  <Bug className="w-3 h-3" />
-                                  ĐÃ BÁO BUG LOGIC
-                                </span>
-                              ) : (
-                                <span className="text-[11px] font-bold text-muted-gray border border-black px-2 py-0.5 bg-white">
-                                  Kiểm tra bước này
-                                </span>
-                              )}
-                            </div>
-                          </button>
-
-                          {isExpanded && (
-                            <div className="px-4 pb-4 pt-2.5 border-t border-black bg-white space-y-2.5">
-                              <div className="text-xs font-black text-black">
-                                Kiểm tra Bước {node.stepNumber}: Bước này có lỗ hổng logic nào không?
-                              </div>
-                              <div className="space-y-2">
-                                {node.bugOptions.map(opt => (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() => handleTagFlowNode(node.id, opt.id)}
-                                    className={`w-full text-left p-2.5 border text-xs transition-colors flex items-start gap-2 ${
-                                      selectedReasonId === opt.id
-                                        ? 'border-2 border-black bg-accent/20 font-bold text-black'
-                                        : 'border-hairline hover:border-black bg-soft-gray text-neutral-800'
-                                    }`}
-                                  >
-                                    <Bug className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-black" />
-                                    <span>{opt.label}</span>
-                                  </button>
-                                ))}
-                              </div>
-
-                              <div className="flex justify-end pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleTagFlowNode(node.id, null);
-                                    setExpandedNodeId(null);
-                                  }}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold border border-black bg-white hover:bg-emerald-50 text-black"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                                  <span>Bước này hợp lệ (Không có lỗi — Gỡ thẻ)</span>
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {index < scenario.flowNodes.length - 1 && (
-                          <ArrowDown className="w-4 h-4 text-black my-1" />
+                            </td>
+                          </tr>
                         )}
-                      </div>
+                      </React.Fragment>
                     );
                   })}
-                </div>
-              </div>
-            )}
+                </tbody>
+              </table>
+            </div>
           </div>
+        )}
 
-          {/* QA Sign-Off Decision & Bug Report Note */}
-          <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2 border-b-2 border-black pb-2">
-              <h2 className="text-sm font-black uppercase text-black">
-                Quyết Định Release 20:00 &amp; Báo Cáo Lỗi Gửi Đội Kỹ Thuật
-              </h2>
-              <span className="text-[11px] font-mono text-muted-gray">
-                Bắt buộc chọn quyết định &amp; tóm tắt lỗi nghiêm trọng
-              </span>
+        {/* ============================================================
+         * TAB 2: SƠ ĐỒ LUỒNG 7 BƯỚC TIẾNG VIỆT (KHÔNG NHÃN ACTOR)
+         * ============================================================ */}
+        {activeTab === 'LOGIC_FLOW' && (
+          <div className="space-y-2.5">
+            <div className="text-[11px] text-neutral-800">
+              Bấm trực tiếp vào <strong>bước chứa lỗ hổng logic</strong> gây âm tiền hoặc mất tiền oan của khách hàng để gắn cờ lỗi.
             </div>
 
-            {/* Operational Stamp Decision */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setReleaseDecision('BLOCK_RELEASE')}
-                className={`p-3.5 border-2 text-left flex items-start gap-3 ${
-                  releaseDecision === 'BLOCK_RELEASE'
-                    ? 'border-black bg-black text-white shadow-[3px_3px_0px_0px_#fa9000]'
-                    : 'border-black bg-white hover:bg-soft-gray text-black'
-                }`}
-              >
-                <ShieldAlert
-                  className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-                    releaseDecision === 'BLOCK_RELEASE' ? 'text-accent' : 'text-live-red'
-                  }`}
-                />
-                <div>
-                  <div className="text-xs font-black uppercase">CHẶN RELEASE (BLOCK)</div>
-                  <div
-                    className={`text-[11px] mt-0.5 ${
-                      releaseDecision === 'BLOCK_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
-                    }`}
-                  >
-                    Tạm hoãn mở bán để đội kỹ thuật vá lỗi dữ liệu &amp; lỗ hổng thanh toán nghiêm trọng.
-                  </div>
-                </div>
-              </button>
+            <div className="space-y-1.5 max-h-[48vh] overflow-y-auto pr-1">
+              {scenario.flowNodes.map((node, index) => {
+                const selectedReasonId = flaggedNodes[node.id] || null;
+                const isExpanded = expandedNodeId === node.id;
+                const isShaking = shakingNodeId === node.id;
 
-              <button
-                type="button"
-                onClick={() => setReleaseDecision('APPROVE_RELEASE')}
-                className={`p-3.5 border-2 text-left flex items-start gap-3 ${
-                  releaseDecision === 'APPROVE_RELEASE'
-                    ? 'border-black bg-black text-white shadow-[3px_3px_0px_0px_#fa9000]'
-                    : 'border-black bg-white hover:bg-soft-gray text-black'
-                }`}
-              >
-                <CheckCircle2
-                  className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-                    releaseDecision === 'APPROVE_RELEASE' ? 'text-accent' : 'text-emerald-700'
-                  }`}
-                />
-                <div>
-                  <div className="text-xs font-black uppercase">DUYỆT RELEASE (APPROVE)</div>
-                  <div
-                    className={`text-[11px] mt-0.5 ${
-                      releaseDecision === 'APPROVE_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
-                    }`}
-                  >
-                    Xác nhận hệ thống đủ an toàn để mở bán Flash-Sale 11.11 đúng 20:00.
+                return (
+                  <div key={node.id} className="flex flex-col items-center">
+                    <div
+                      data-testid={`flow-node-${node.id}`}
+                      className={`w-full border-2 transition-colors ${
+                        isShaking ? 'fault-shake' : ''
+                      } ${
+                        selectedReasonId
+                          ? 'border-live-red bg-live-red/5'
+                          : isExpanded
+                            ? 'border-accent bg-accent/10'
+                            : 'border-black bg-white hover:bg-soft-gray'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedNodeId(isExpanded ? null : node.id)}
+                        className="w-full p-3 text-left flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className={`w-6 h-6 font-mono font-black text-[11px] flex items-center justify-center flex-shrink-0 ${
+                              selectedReasonId ? 'bg-live-red text-white' : 'bg-black text-white'
+                            }`}
+                          >
+                            B{node.stepNumber}
+                          </span>
+                          <div className="space-y-0.5">
+                            <div className="text-xs sm:text-sm font-black text-black">
+                              {node.title}
+                            </div>
+                            <p className="text-xs text-neutral-800 leading-snug">
+                              {node.vietnameseRule}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex-shrink-0">
+                          {selectedReasonId ? (
+                            <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-[10px] font-black uppercase">
+                              <Bug className="w-3 h-3" />
+                              ĐÃ BÁO LỖI
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-black border border-black px-2 py-0.5 bg-white">
+                              Kiểm tra
+                            </span>
+                          )}
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="px-3.5 pb-3 pt-2 border-t border-black bg-white space-y-2">
+                          <div className="space-y-1.5">
+                            {node.bugOptions.map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleTagFlowNode(node.id, opt.id)}
+                                className={`w-full text-left p-2 border-2 text-xs transition-colors flex items-start gap-2 ${
+                                  selectedReasonId === opt.id
+                                    ? 'border-live-red bg-live-red/10 font-bold text-black'
+                                    : 'border-hairline hover:border-black bg-soft-gray text-neutral-900'
+                                }`}
+                              >
+                                <Bug className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-live-red" />
+                                <span>{opt.label}</span>
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleTagFlowNode(node.id, null);
+                                setExpandedNodeId(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border border-black bg-white hover:bg-soft-gray text-black"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-black" />
+                              <span>Bước này hợp lệ (Gỡ thẻ)</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {index < scenario.flowNodes.length - 1 && (
+                      <ArrowDown className="w-3.5 h-3.5 text-black my-0.5" />
+                    )}
                   </div>
-                </div>
-              </button>
+                );
+              })}
             </div>
+          </div>
+        )}
+      </section>
 
-            <div>
-              <label htmlFor="qa-bug-report-note" className="block text-xs font-bold text-black mb-1">
-                Tóm tắt các lỗi nghiêm trọng nhất gửi Đội Kỹ Thuật (tối thiểu 15 ký tự):
-              </label>
-              <textarea
-                id="qa-bug-report-note"
-                rows={3}
-                placeholder="VD: Tóm tắt các nhóm lỗi dữ liệu bạn phát hiện ở Bảng 15 đơn, bước nào trong Sơ đồ luồng có lỗ hổng gây sai tiền/tồn kho và lý do bạn chọn CHẶN hay DUYỆT release..."
-                value={bugReportNote}
-                onChange={e => {
-                  setBugReportNote(e.target.value);
-                  telemetryBus.publish('plan_note_updated', {
-                    char_count: e.target.value.length,
-                  });
-                }}
-                className="w-full border-2 border-black p-3 text-xs leading-relaxed focus:outline-none focus:bg-amber-50/40"
+      {/* Single Compact Bottom Decision & Submit Bar */}
+      <section className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-3.5 space-y-2.5">
+        {!visitedFlowTab && (
+          <div className="bg-accent/20 border border-black px-2.5 py-1 text-[11px] font-bold text-black inline-block">
+            Lưu ý: Bạn chưa mở Tab 2 (Sơ Đồ Luồng 7 Bước Tiếng Việt) để rà soát lỗi quy trình thanh toán!
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
+          {/* Decision Buttons */}
+          <div className="lg:col-span-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setReleaseDecision('BLOCK_RELEASE')}
+              className={`px-2.5 py-2 border-2 text-left flex items-center gap-2 transition-colors ${
+                releaseDecision === 'BLOCK_RELEASE'
+                  ? 'border-black bg-black text-white shadow-[2px_2px_0px_0px_#fa9000]'
+                  : 'border-black bg-white hover:bg-soft-gray text-black'
+              }`}
+            >
+              <ShieldAlert
+                className={`w-4 h-4 flex-shrink-0 ${
+                  releaseDecision === 'BLOCK_RELEASE' ? 'text-accent' : 'text-live-red'
+                }`}
               />
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-hairline">
-              <div className="text-[11px] text-muted-gray space-y-1">
-                {!visitedFlowTab && (
-                  <div className="text-amber-900 bg-amber-50 border border-amber-400 px-2.5 py-1 font-bold inline-block">
-                    Lưu ý: Bạn chưa mở Tab 2 (Sơ Đồ Luồng Tiếng Việt) để rà soát lỗi quy trình thanh toán!
-                  </div>
-                )}
-                <div>
-                  {releaseDecision === null
-                    ? 'Hãy chọn CHẶN RELEASE hoặc DUYỆT RELEASE ở trên.'
-                    : bugReportNote.trim().length < 15
-                      ? 'Hãy nhập bản tóm tắt lỗi gửi Đội Kỹ Thuật (tối thiểu 15 ký tự).'
-                      : 'Đã sẵn sàng gửi báo cáo QA! Hãy nhớ kiểm tra cả 2 Tab trước khi nộp.'}
+              <div>
+                <div className="text-[11px] font-black uppercase">CHẶN MỞ BÁN</div>
+                <div
+                  className={`text-[10px] ${
+                    releaseDecision === 'BLOCK_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
+                  }`}
+                >
+                  Hoãn để vá lỗi
                 </div>
               </div>
+            </button>
 
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={handleFinalizeSubmit}
-                className="btn-pill-dark text-xs py-3 px-6 bg-black text-white hover:bg-neutral-800 flex-shrink-0 gap-2"
-              >
-                <Send className="w-3.5 h-3.5 text-accent" />
-                <span>GỬI BÁO CÁO QA &amp; CHỐT RELEASE</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setReleaseDecision('APPROVE_RELEASE')}
+              className={`px-2.5 py-2 border-2 text-left flex items-center gap-2 transition-colors ${
+                releaseDecision === 'APPROVE_RELEASE'
+                  ? 'border-black bg-black text-white shadow-[2px_2px_0px_0px_#fa9000]'
+                  : 'border-black bg-white hover:bg-soft-gray text-black'
+              }`}
+            >
+              <CheckCircle2
+                className={`w-4 h-4 flex-shrink-0 ${
+                  releaseDecision === 'APPROVE_RELEASE' ? 'text-accent' : 'text-black'
+                }`}
+              />
+              <div>
+                <div className="text-[11px] font-black uppercase">CHO MỞ BÁN</div>
+                <div
+                  className={`text-[10px] ${
+                    releaseDecision === 'APPROVE_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
+                  }`}
+                >
+                  Chạy đúng 20:00
+                </div>
+              </div>
+            </button>
           </div>
-        </section>
-      </div>
+
+          {/* Short Bug Summary Input */}
+          <div className="lg:col-span-5">
+            <label
+              htmlFor="qa-bug-report-note"
+              className="block text-[11px] font-black uppercase text-black mb-1"
+            >
+              Tóm tắt lỗi nghiêm trọng nhất gửi Đội Kỹ Thuật (≥10 ký tự)
+            </label>
+            <input
+              id="qa-bug-report-note"
+              type="text"
+              placeholder="VD: Chặn mở bán vì lỗi ngày 30/02, giá âm, trùng đơn & Bước 5 trừ ví trước kiểm kho..."
+              value={bugReportNote}
+              onChange={e => {
+                setBugReportNote(e.target.value);
+                telemetryBus.publish('plan_note_updated', {
+                  char_count: e.target.value.length,
+                });
+              }}
+              className="w-full border-2 border-black px-2.5 py-2 text-xs focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          {/* Single Primary Submit CTA */}
+          <div className="lg:col-span-3 flex flex-col items-stretch">
+            <button
+              type="button"
+              disabled={!canSubmit}
+              onClick={handleFinalizeSubmit}
+              className="btn-pill-dark text-xs py-2.5 px-4 bg-black text-white hover:bg-neutral-800 gap-2 w-full justify-center"
+            >
+              <Send className="w-3.5 h-3.5 text-accent" />
+              <span>GỬI BÁO CÁO QA</span>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

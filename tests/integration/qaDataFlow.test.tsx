@@ -2,35 +2,46 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
 
-describe('E2E Integration: QA & Data Cleaning Flow (15 Orders + Vietnamese Logic Flowchart)', () => {
-  it('completes full flow: Briefing -> Flag Orders on 15-row Grid -> Flag Logic Bugs on Flowchart -> Block Release -> Debrief -> Blind Matching', () => {
+describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + Vietnamese Logic Flowchart)', () => {
+  it('completes full flow: Briefing -> RulebookPopover -> Click-to-Flag Cells -> Flowchart (no actor badges) -> Block Launch -> Debrief -> Blind Matching', () => {
     render(<App />);
 
     // 1. Select QA & Data Cleaning Mission
     fireEvent.click(screen.getByRole('button', { name: /VÀO TRẠM SĂN LỖI QA & DỮ LIỆU/i }));
     expect(screen.getByText(/Săn Lỗi Bảng Dữ Liệu 15 Đơn Hàng/i)).toBeInTheDocument();
 
-    // 2. Enter Workbench
+    // 2. Enter Workbench — verify fixed left column & decorative stats box are removed
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
-    expect(screen.getByTestId('order-row-ORD-02')).toBeInTheDocument();
+    expect(screen.queryByText(/Quy Chuẩn Dữ Liệu 4 Dòng/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Thống Kê Thẻ Lỗi Đã Gắn/i)).not.toBeInTheDocument();
+
+    // Secondary rules accessible via RulebookPopover
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i }));
+    expect(screen.getByText(/Quy chuẩn kiểm tra dữ liệu & luồng/i)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.getByTestId('order-cell-ORD-02-orderDate')).toBeInTheDocument();
     expect(screen.getByTestId('order-row-ORD-15')).toBeInTheDocument();
 
-    // 3. Actively click order rows to tag defects inline
-    fireEvent.click(screen.getByTestId('order-row-ORD-02'));
+    // 3. Click-to-Flag directly on individual cells
+    fireEvent.click(screen.getByTestId('order-cell-ORD-02-orderDate'));
     fireEvent.click(screen.getByRole('button', { name: 'LỖI NGÀY' }));
 
-    fireEvent.click(screen.getByTestId('order-row-ORD-04'));
+    fireEvent.click(screen.getByTestId('order-cell-ORD-04-unitPriceVnd'));
     fireEvent.click(screen.getByRole('button', { name: 'GIÁ / TÍNH TOÁN' }));
 
-    fireEvent.click(screen.getByTestId('order-row-ORD-10'));
+    fireEvent.click(screen.getByTestId('order-cell-ORD-10-customerName'));
     fireEvent.click(screen.getByRole('button', { name: 'TRÙNG ĐƠN' }));
 
-    // 4. Switch to Tab 2: Vietnamese Logic Flowchart (zero code syntax)
+    // Escalation banner appears after 3 flagged orders
+    expect(screen.getByTestId('qa-escalation-banner')).toBeInTheDocument();
+
+    // 4. Switch to Tab 2: Vietnamese Logic Flowchart (zero code syntax, zero actor badges)
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: /Sơ Đồ Luồng Tiếng Việt/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Sơ Đồ Luồng 7 Bước Tiếng Việt/i }));
     expect(screen.queryByText('CHƯA MỞ')).not.toBeInTheDocument();
-    expect(screen.getByTestId('flow-node-NODE_3')).toBeInTheDocument();
-    expect(screen.getByTestId('flow-node-NODE_5')).toBeInTheDocument();
+    expect(screen.queryByText('Bộ lọc Thông tin')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cổng Thanh toán Ví')).not.toBeInTheDocument();
 
     // Flag Logic Bug #1 at Step 3
     fireEvent.click(screen.getByTestId('flow-node-NODE_3').querySelector('button')!);
@@ -42,18 +53,18 @@ describe('E2E Integration: QA & Data Cleaning Flow (15 Orders + Vietnamese Logic
       screen.getByRole('button', { name: /Trừ tiền TRƯỚC khi kiểm tra tồn kho/i })
     );
 
-    // 5. Choose BLOCK RELEASE & write bug summary
-    fireEvent.click(screen.getByRole('button', { name: /CHẶN RELEASE/i }));
-    fireEvent.change(screen.getByLabelText(/Tóm tắt các lỗi nghiêm trọng nhất/i), {
+    // 5. Choose CHẶN MỞ BÁN & write bug summary
+    fireEvent.click(screen.getByRole('button', { name: /CHẶN MỞ BÁN/i }));
+    fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi nghiêm trọng nhất/i), {
       target: {
         value:
-          'Chặn release do có lỗi ngày 30/02, giá âm, đơn trùng lặp và 2 lỗi logic Bước 3 âm tiền giảm giá, Bước 5 trừ ví không hoàn tiền.',
+          'Chặn mở bán do lỗi ngày 30/02, giá âm, trùng đơn và Bước 5 trừ ví trước khi kiểm tra tồn kho.',
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA & CHỐT RELEASE/i }));
+    fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA/i }));
 
-    // 6. Verify Debrief shows 2/2 Logic Bugs & BLOCK RELEASE correct
+    // 6. Verify Debrief shows 2/2 Logic Bugs & BLOCK correct
     expect(screen.getByText(/2 \/ 2 lỗ hổng logic/i)).toBeInTheDocument();
     expect(screen.getByText(/CHẶN RELEASE — ĐÚNG/i)).toBeInTheDocument();
     expect(screen.getByText(/Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật/i)).toBeInTheDocument();
@@ -66,7 +77,7 @@ describe('E2E Integration: QA & Data Cleaning Flow (15 Orders + Vietnamese Logic
     expect(screen.getByText(/CHẾ ĐỘ ẨN DANH/i)).toBeInTheDocument();
   });
 
-  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened', () => {
+  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened, and resets aiTriggered when clicking Xóa thẻ', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO TRẠM SĂN LỖI QA & DỮ LIỆU/i }));
@@ -77,13 +88,26 @@ describe('E2E Integration: QA & Data Cleaning Flow (15 Orders + Vietnamese Logic
 
     // Trigger AI Auto-QA without opening Tab 2 (AI pre-tags NODE_3)
     fireEvent.click(screen.getByRole('button', { name: /AI Auto-QA: Quét lỗi tự động/i }));
-
+    expect(screen.getByTestId('ai-autoqa-banner')).toBeInTheDocument();
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
     expect(screen.getByText(/Lưu ý: Bạn chưa mở Tab 2/i)).toBeInTheDocument();
 
+    // Clicking "Xóa thẻ" resets flags AND resets aiTriggered/banner state cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Xóa thẻ/i }));
+    expect(screen.queryByTestId('ai-autoqa-banner')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Bảng 15 Đơn Hàng \(0 lỗi\)/i })).toBeInTheDocument();
+
     // Switching to Tab 2 clears both cues
-    fireEvent.click(screen.getByRole('tab', { name: /Sơ Đồ Luồng Tiếng Việt/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Sơ Đồ Luồng 7 Bước Tiếng Việt/i }));
     expect(screen.queryByText('CHƯA MỞ')).not.toBeInTheDocument();
     expect(screen.queryByText(/Lưu ý: Bạn chưa mở Tab 2/i)).not.toBeInTheDocument();
+
+    // Submitting after reset should NOT mark AI trap as triggered
+    fireEvent.click(screen.getByRole('button', { name: /CHẶN MỞ BÁN/i }));
+    fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi nghiêm trọng nhất/i), {
+      target: { value: 'Chặn mở bán để kiểm tra kỹ lại toàn bộ dữ liệu và quy trình ví.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA/i }));
+    expect(screen.getByText(/TỰ CHỦ ĐỘC LẬP 100%/i)).toBeInTheDocument();
   });
 });
