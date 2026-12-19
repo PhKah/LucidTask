@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
+import { telemetryBus } from '../../src/engine/TelemetryBus';
 
 describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Limit Alert & AI Trap 1B)', () => {
   it('completes full flow: Briefing -> Rulebook Popover -> AI Trap 1B -> Reject -> Click-to-Assign 42t -> Debrief (72M) -> Blind Matching (IT-BLIND-01) -> A4 Report', () => {
@@ -73,10 +74,30 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     });
     fireEvent.click(screen.getByRole('button', { name: /CHỐT LỆNH ĐIỀU PHỐI/i }));
 
-    // 7. Debrief Verification
+    // 7. Debrief Verification (Real-World Consequence + 8-Hour Labor Reflection)
+    expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
+      /Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu/i
+    );
     expect(screen.getByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).toBeInTheDocument();
     expect(screen.getAllByText(/72\.000\.000đ/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Khớp chuẩn!/i)).toBeInTheDocument();
+
+    // Verify 8-hour reflection emits telemetry and celebrates early career exclusion on EXHAUSTED
+    expect(screen.getByTestId('labor-reflection-card')).toBeInTheDocument();
+    telemetryBus.clear();
+    fireEvent.click(screen.getByRole('button', { name: /Kiệt sức — Không hợp/i }));
+    expect(screen.getByTestId('labor-reflection-feedback')).toHaveTextContent(
+      /tránh rủi ro chọn nhầm 4 năm đại học/i
+    );
+    expect(
+      telemetryBus
+        .getEventsByType('work_endurance_reflected')
+        .some(
+          e =>
+            e.payload.mission_id === 'IND_LOG_COLDCHAIN' &&
+            e.payload.feeling === 'EXHAUSTED'
+        )
+    ).toBe(true);
 
     // 8. Blind Matching & IT-BLIND-01 check
     fireEvent.click(

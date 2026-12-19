@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
+import { telemetryBus } from '../../src/engine/TelemetryBus';
 
 describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + Vietnamese Logic Flowchart)', () => {
   it('completes full flow: Briefing -> RulebookPopover -> Click-to-Flag Cells -> Flowchart (no actor badges) -> Block Launch -> Debrief -> Blind Matching', () => {
@@ -64,10 +65,28 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
 
     fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA/i }));
 
-    // 6. Verify Debrief shows 2/2 Logic Bugs & BLOCK correct
+    // 6. Verify Debrief shows Real-World Consequence, 2/2 Logic Bugs, BLOCK correct & 8h reflection
+    expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
+      /Đã chặn mở bán kịp lúc 20:00/i
+    );
     expect(screen.getByText(/2 \/ 2 lỗ hổng logic/i)).toBeInTheDocument();
     expect(screen.getByText(/CHẶN RELEASE — ĐÚNG/i)).toBeInTheDocument();
     expect(screen.getByText(/Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật/i)).toBeInTheDocument();
+
+    telemetryBus.clear();
+    fireEvent.click(screen.getByRole('button', { name: /Hào hứng/i }));
+    expect(screen.getByTestId('labor-reflection-feedback')).toHaveTextContent(
+      /Tín hiệu phù hợp mạnh/i
+    );
+    expect(
+      telemetryBus
+        .getEventsByType('work_endurance_reflected')
+        .some(
+          e =>
+            e.payload.mission_id === 'IND_QA_DATA' &&
+            e.payload.feeling === 'EXCITED'
+        )
+    ).toBe(true);
 
     // 7. Proceed to Blind Matching & verify Holland code
     fireEvent.click(

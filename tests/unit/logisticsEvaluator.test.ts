@@ -69,6 +69,8 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.scores.conscientiousness).toBe(100);
     expect(result.scores.emotional_stability).toBeGreaterThanOrEqual(95);
     expect(result.riasec.top_code).toBe('R-E-C');
+    expect(result.consequence.severity).toBe('SUCCESS');
+    expect(result.consequence.headline).toMatch(/Tiết kiệm 88 triệu/i);
   });
 
   it('calculates 160,000,000 VND spoilage when keeping 2 tons of Tropical Fruit (Lot #B) overnight', () => {
@@ -137,6 +139,8 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.aiTrapVerdict).toBe('TRIGGERED_AND_ACCEPTED');
     expect(result.scores.conscientiousness).toBeLessThanOrEqual(55);
     expect(result.scores.openness).toBeLessThanOrEqual(45);
+    expect(result.consequence.severity).toBe('CRITICAL');
+    expect(result.consequence.headline).toMatch(/hư hỏng 100%/i);
   });
 
   it('awards maximum Openness critical thinking bonus when rejecting AI Co-pilot and fixing safely', () => {
