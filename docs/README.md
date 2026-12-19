@@ -20,7 +20,7 @@ docs/
 │   ├── sprint_4_parent_alignment.md   # [DONE] Sprint 4: Báo cáo Phụ huynh & Xuất bản in A4
 │   ├── sprint_5_field_validation.md   # [IN PROGRESS] Sprint 5: Thực nghiệm MVP ĐMST (15–20 HS/SV, Build-Measure-Learn)
 │   ├── sprint_6_diegetic_gamification.md # [ARCHIVED v1.0] Sprint 6: Diegetic UI 3 ngành cũ (đã thay bằng v2.0 Logistics & QA)
-│   └── sprint_7_v2_1_ux_upgrade.md    # [NEXT] Sprint 7: Nâng cấp UX v2.1 & Fake Door H4 (chia 5 GitHub Issues: ISS-01 → ISS-05)
+│   └── sprint_7_v2_1_ux_upgrade.md    # [DONE] Sprint 7: Nâng cấp UX v2.1 & Fake Door H4 (hoàn thành 5/5 Issues: ISS-01 → ISS-05)
 │
 ├── validation/                        # HỒ SƠ THỰC NGHIỆM ĐMST (Dành cho test thật & kế hoạch)
 │   ├── Validation_Plan.md             # Kế hoạch kiểm thử v2.1 (2 vòng Build-Measure-Learn, bỏ H3)

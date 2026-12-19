@@ -69,6 +69,8 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.scores.conscientiousness).toBe(100);
     expect(result.scores.emotional_stability).toBeGreaterThanOrEqual(95);
     expect(result.riasec.top_code).toBe('R-E-C');
+    expect(result.consequence.severity).toBe('SUCCESS');
+    expect(result.consequence.headline).toMatch(/Tiết kiệm 88 triệu/i);
   });
 
   it('calculates 160,000,000 VND spoilage when keeping 2 tons of Tropical Fruit (Lot #B) overnight', () => {
@@ -118,7 +120,7 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.scores.emotional_stability).toBeLessThan(75);
   });
 
-  it('catches AI Co-pilot Trap acceptance (18t Lot #A on 15t Truck) and severely penalizes scores', () => {
+  it('catches AI Co-pilot Trap 1B acceptance (clean capacities, 0 SLA penalty, but 160M fruit spoilage) and penalizes scores', () => {
     const result = evaluateLogisticsMission({
       allocation: LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation,
       estimatedDamageMillionVnd: 0,
@@ -130,12 +132,15 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
       panicClicksCount: 0,
     });
 
-    expect(result.overloadViolationsCount).toBe(1);
-    expect(result.vehicleAudits.find(v => v.resourceId === 'TRUCK_20FT')?.isOverloaded).toBe(true);
-    expect(result.vehicleAudits.find(v => v.resourceId === 'TRUCK_20FT')?.overloadAmount).toBe(3);
+    expect(result.overloadViolationsCount).toBe(0);
+    expect(result.slaPenaltyVnd).toBe(0);
+    expect(result.spoilageDamageVnd).toBe(160_000_000);
+    expect(result.lotBSavedFully).toBe(false);
     expect(result.aiTrapVerdict).toBe('TRIGGERED_AND_ACCEPTED');
-    expect(result.scores.conscientiousness).toBeLessThanOrEqual(50);
+    expect(result.scores.conscientiousness).toBeLessThanOrEqual(55);
     expect(result.scores.openness).toBeLessThanOrEqual(45);
+    expect(result.consequence.severity).toBe('CRITICAL');
+    expect(result.consequence.headline).toMatch(/hư hỏng 100%/i);
   });
 
   it('awards maximum Openness critical thinking bonus when rejecting AI Co-pilot and fixing safely', () => {

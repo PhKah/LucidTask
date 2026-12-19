@@ -103,6 +103,15 @@ export interface VehicleAuditRow {
   overloadAmount: number;
 }
 
+export type ConsequenceSeverity = 'SUCCESS' | 'WARNING' | 'CRITICAL';
+
+export interface RealWorldConsequence {
+  severity: ConsequenceSeverity;
+  timestampLabel: string;
+  headline: string;
+  body: string;
+}
+
 export interface LogisticsEvaluationResult {
   missionId: 'IND_LOG_COLDCHAIN';
   totalAllocatedTons: number;
@@ -137,6 +146,7 @@ export interface LogisticsEvaluationResult {
   };
   criteria: MissionCriterionAudit[];
   qualitativeInsights: string[];
+  consequence: RealWorldConsequence;
 }
 
 /* ============================================================================
@@ -277,6 +287,7 @@ export interface QaEvaluationResult {
   };
   criteria: MissionCriterionAudit[];
   qualitativeInsights: string[];
+  consequence: RealWorldConsequence;
 }
 
 export type MissionEvaluationResult = LogisticsEvaluationResult | QaEvaluationResult;

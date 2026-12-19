@@ -42,6 +42,8 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
     expect(result.scores.conscientiousness).toBe(100);
     expect(result.scores.openness).toBeGreaterThanOrEqual(95);
     expect(result.riasec.top_code).toBe('I-C-R');
+    expect(result.consequence.severity).toBe('SUCCESS');
+    expect(result.consequence.headline).toMatch(/Chặn mở bán kịp thời/i);
   });
 
   it('fairly credits flagging the first occurrence of a duplicate pair (ORD-05 / ORD-12) without false positive penalty', () => {
@@ -89,6 +91,8 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
     expect(result.dataFalsePositives).toBe(1);
     expect(result.flowBugsCaught).toBe(1);
     expect(result.scores.composite).toBeLessThan(45);
+    expect(result.consequence.severity).toBe('CRITICAL');
+    expect(result.consequence.headline).toMatch(/Mở bán lỗi/i);
   });
 
   it('does not auto-credit BLOCK_RELEASE when releaseDecision is null on timeout', () => {

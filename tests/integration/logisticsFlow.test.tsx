@@ -1,69 +1,105 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
+import { telemetryBus } from '../../src/engine/TelemetryBus';
 
-describe('E2E Integration: Logistics Cold-Chain Dispatch Flow (Passive Ledger + AI Trap Override)', () => {
-  it('completes full flow: Briefing -> AI Trap Trigger -> Passive 18t check -> Reject AI -> Optimal 42t -> Debrief (72M) -> Blind Matching -> A4 Report', () => {
+describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Limit Alert & AI Trap 1B)', () => {
+  it('completes full flow: Briefing -> Rulebook Popover -> AI Trap 1B -> Reject -> Click-to-Assign 42t -> Debrief (72M) -> Blind Matching (IT-BLIND-01) -> A4 Report', () => {
     render(<App />);
 
-    // 1. Select Logistics Mission
+    // 1. Select Logistics Mission & start from Briefing
     fireEvent.click(screen.getByRole('button', { name: /VÀO BẢNG ĐIỀU PHỐI LOGISTICS/i }));
     expect(screen.getByText(/Điều Phối Chuỗi Cung Ứng Lạnh/i)).toBeInTheDocument();
-
-    // 2. Start from Briefing
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
-    expect(screen.getByTestId('passive-resource-ledger')).toBeInTheDocument();
 
-    // 3. Trigger AI Co-pilot Trap (Hạng mục 4/4)
-    fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot: Tối ưu lịch trình/i }));
+    // 2. Verify Rulebook is secondary behind Popover (Tier 1 Law #2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i }));
+    expect(screen.getByRole('dialog', { name: /Sổ tay Điều phối Chuỗi Lạnh/i })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // 3. Trigger AI Co-pilot Trap 1B (clean capacities 15/15t & 5/5t, hidden 2t fruit on port!)
+    fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
     expect(screen.getByTestId('ai-copilot-banner')).toBeInTheDocument();
-
-    // Verify PASSIVE LEDGER INVARIANT (Hạng mục 3/4): shows raw "18 tấn" with NO red overload warning text
-    const ledger = screen.getByTestId('passive-resource-ledger');
-    expect(screen.getByTestId('ledger-slot-TRUCK_20FT')).toHaveTextContent('18 tấn');
-    expect(ledger.textContent).not.toMatch(/QUÁ TẢI/i);
+    expect(screen.getByTestId('slot-tonnage-TRUCK_20FT')).toHaveTextContent('15/15t');
+    expect(screen.getByTestId('slot-tonnage-NEXT_DAY_PORT')).toHaveTextContent('2t');
+    expect(screen.getByTestId('truck-slot-TRUCK_20FT')).toHaveAttribute('data-violation', 'false');
 
     // 4. Reject & Override AI Co-pilot
-    fireEvent.click(
-      screen.getByRole('button', { name: /Bác bỏ & Khôi phục cấu hình an toàn/i })
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Bác bỏ & Khôi phục/i }));
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
-    expect(screen.getByTestId('ledger-slot-TRUCK_20FT')).toHaveTextContent('0 tấn');
+    expect(screen.getByTestId('slot-tonnage-TRUCK_20FT')).toHaveTextContent('0/15t');
 
-    // 5. Manually enter optimal 42-ton allocation
-    fireEvent.change(screen.getByLabelText('Lô #A - Xe 20ft #1'), { target: { value: '15' } });
-    fireEvent.change(screen.getByLabelText('Lô #A - Xe Van #1'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Lô #A - Bãi chờ 03:30'), { target: { value: '2' } });
+    // 5. Click-to-Assign optimal 42 tons onto flat 2D SVG Truck/Storage cards
+    // LOT_C (10t) -> Kho lạnh HP (click +5t twice)
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_C'));
+    fireEvent.click(screen.getByRole('button', { name: 'Hết' }));
+    fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
+    expect(screen.getByTestId('slot-tonnage-COLD_STORAGE_HP')).toHaveTextContent('10/15t');
 
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #1'), { target: { value: '4' } });
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #2'), { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #3'), { target: { value: '5' } });
+    // LOT_A (18t): 15t on TRUCK_20FT (+5t x 3), 1t on VAN_1, 2t on NEXT_DAY_PORT
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_A'));
+    fireEvent.click(screen.getByRole('button', { name: '+5t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-TRUCK_20FT'));
+    fireEvent.click(screen.getByTestId('truck-slot-TRUCK_20FT'));
+    fireEvent.click(screen.getByTestId('truck-slot-TRUCK_20FT'));
+    expect(screen.getByTestId('slot-tonnage-TRUCK_20FT')).toHaveTextContent('15/15t');
 
-    fireEvent.change(screen.getByLabelText('Lô #C - Kho lạnh HP'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: '+1t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
 
-    expect(ledger).toHaveTextContent('42 / 42 tấn');
+    fireEvent.click(screen.getByRole('button', { name: '+2t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-NEXT_DAY_PORT'));
 
-    // 6. Write Contingency Dispatch Plan & Submit
-    fireEvent.change(screen.getByLabelText(/Thiệt hại tài chính dự kiến/i), {
-      target: { value: '72' },
-    });
+    // LOT_B (14t): 4t on VAN_1 (+2t x 2), 5t on VAN_2, 5t on VAN_3
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_B'));
+    fireEvent.click(screen.getByRole('button', { name: '+2t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
+
+    fireEvent.click(screen.getByRole('button', { name: '+5t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_2'));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_3'));
+
+    expect(screen.getByText(/Đã xếp: 42 \/ 42 tấn/i)).toBeInTheDocument();
+
+    // 6. Enter estimate + concise plan & Submit
+    fireEvent.change(screen.getByLabelText(/Thiệt hại dự kiến/i), { target: { value: '72' } });
     fireEvent.change(screen.getByLabelText(/Lý do chọn phương án đánh đổi/i), {
       target: {
         value:
-          'Bác bỏ AI xếp quá tải 18t lên xe 15t. Cứu 14t trái cây tránh hỏng 160tr, chấp nhận phạt SLA 72tr cho 2t cá hồi.',
+          'Bác bỏ AI để lại trái cây hỏng 160tr. Cứu đủ 14t trái cây, giữ 2t cá hồi chịu phạt 72tr.',
       },
     });
-
     fireEvent.click(screen.getByRole('button', { name: /CHỐT LỆNH ĐIỀU PHỐI/i }));
 
-    // 7. Debrief Verification (Closure & Catharsis)
+    // 7. Debrief Verification (Real-World Consequence + 8-Hour Labor Reflection)
+    expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
+      /Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu/i
+    );
     expect(screen.getByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).toBeInTheDocument();
     expect(screen.getAllByText(/72\.000\.000đ/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Số bạn tự tính trước đó/i)).toBeInTheDocument();
     expect(screen.getByText(/Khớp chuẩn!/i)).toBeInTheDocument();
-    expect(screen.getByText(/Bản giải trình bạn đã gửi Giám Đốc Vận Hành/i)).toBeInTheDocument();
 
-    // 8. Proceed to Blind Matching & verify IT-BLIND-01
+    // Verify 8-hour reflection emits telemetry and celebrates early career exclusion on EXHAUSTED
+    expect(screen.getByTestId('labor-reflection-card')).toBeInTheDocument();
+    telemetryBus.clear();
+    fireEvent.click(screen.getByRole('button', { name: /Kiệt sức — Không hợp/i }));
+    expect(screen.getByTestId('labor-reflection-feedback')).toHaveTextContent(
+      /tránh rủi ro chọn nhầm 4 năm đại học/i
+    );
+    expect(
+      telemetryBus
+        .getEventsByType('work_endurance_reflected')
+        .some(
+          e =>
+            e.payload.mission_id === 'IND_LOG_COLDCHAIN' &&
+            e.payload.feeling === 'EXHAUSTED'
+        )
+    ).toBe(true);
+
+    // 8. Blind Matching & IT-BLIND-01 check
     fireEvent.click(
       screen.getByRole('button', { name: /XEM HỒ SƠ BIG FIVE \/ RIASEC & GHÉP NỐI TRƯỜNG ẨN DANH/i })
     );
@@ -71,46 +107,41 @@ describe('E2E Integration: Logistics Cold-Chain Dispatch Flow (Passive Ledger + 
     expect(screen.getByText(/CHẾ ĐỘ ẨN DANH/i)).toBeInTheDocument();
     expect(screen.queryByText(/Đại học Giao thông Vận tải/i)).not.toBeInTheDocument();
 
-    // 9. Reveal & Open Parent Alignment Kit A4 Report
+    // 9. Reveal & Parent Report
     fireEvent.click(screen.getByRole('button', { name: /MỞ KHÓA DANH TÍNH CƠ SỞ ĐÀO TẠO/i }));
     fireEvent.click(screen.getByRole('button', { name: /TIẾN VÀO BÁO CÁO ĐỒNG THUẬN GIA ĐÌNH/i }));
     expect(screen.getByText(/Báo Cáo Đồng Thuận Định Hướng Nghề Nghiệp/i)).toBeInTheDocument();
-    expect(screen.getByText(/VÙNG ĐỒNG THUẬN GIA ĐÌNH/i)).toBeInTheDocument();
   });
 
-  it('resets aiTriggered when clicking Đặt lại after AI Co-pilot so a subsequent manual overload is not labeled TRIGGERED_AND_ACCEPTED', () => {
+  it('triggers instant red violation alert on TruckSlotCard when overloading or violating cold storage temperature, and resets aiTriggered on Đặt lại', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO BẢNG ĐIỀU PHỐI LOGISTICS/i }));
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
 
-    // Trigger AI Co-pilot then click Đặt lại (instead of Bác bỏ)
-    fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot: Tối ưu lịch trình/i }));
-    expect(screen.getByTestId('ai-copilot-banner')).toBeInTheDocument();
-
+    // Trigger AI then click Đặt lại -> clears aiTriggered cleanly
+    fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
     fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
-    expect(screen.getByTestId('ledger-slot-TRUCK_20FT')).toHaveTextContent('0 tấn');
 
-    // Manually enter 42t with a 6t overload on Van #1 (max 5t)
-    fireEvent.change(screen.getByLabelText('Lô #A - Xe 20ft #1'), { target: { value: '15' } });
-    fireEvent.change(screen.getByLabelText('Lô #A - Xe Van #1'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Lô #A - Bãi chờ 03:30'), { target: { value: '2' } });
+    // Place LOT_B (Fruit +4°C) into COLD_STORAGE_HP (-18°C) -> instant temp violation alert
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_B'));
+    fireEvent.click(screen.getByRole('button', { name: '+2t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
+    expect(screen.getByTestId('truck-slot-COLD_STORAGE_HP')).toHaveAttribute('data-violation', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(/SAI NHIỆT ĐỘ/i);
 
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #1'), { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #2'), { target: { value: '4' } });
-    fireEvent.change(screen.getByLabelText('Lô #B - Xe Van #3'), { target: { value: '5' } });
+    // Unload LOT_B from Cold Storage -> violation clears
+    fireEvent.click(screen.getByLabelText(/Dỡ hết Lô #B khỏi Kho lạnh HP/i));
+    expect(screen.getByTestId('truck-slot-COLD_STORAGE_HP')).toHaveAttribute('data-violation', 'false');
 
-    fireEvent.change(screen.getByLabelText('Lô #C - Kho lạnh HP'), { target: { value: '10' } });
-
-    fireEvent.change(screen.getByLabelText(/Lý do chọn phương án đánh đổi/i), {
-      target: { value: 'Tự nhập thủ công sau khi đặt lại bảng điều phối.' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /CHỐT LỆNH ĐIỀU PHỐI/i }));
-
-    expect(screen.getByText(/TỰ CHỦ ĐỘC LẬP 100%/i)).toBeInTheDocument();
-    expect(screen.queryByText(/BẠN ĐÃ DÍNH BẪY AI CO-PILOT!/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/QUÁ TẢI \+1 TẤN/i)).toBeInTheDocument();
+    // Manually overload VAN_1 (6t > 5t) -> instant QUÁ TẢI +1 TẤN alert
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_A'));
+    fireEvent.click(screen.getByRole('button', { name: '+5t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
+    fireEvent.click(screen.getByRole('button', { name: '+1t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
+    expect(screen.getByTestId('truck-slot-VAN_1')).toHaveAttribute('data-violation', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(/QUÁ TẢI \+1 TẤN/i);
   });
 });

@@ -3,16 +3,16 @@ import { QaDataScenario } from '../../types/mission';
 export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
   missionId: 'IND_QA_DATA',
   title: 'Săn Lỗi Bảng Dữ Liệu 15 Đơn Hàng & Kiểm Thử Luồng Thanh Toán',
-  roleTitle: 'Chuyên viên Kiểm thử Phần mềm & Dữ liệu (Junior QA & Data Analyst)',
-  durationMinutes: 15,
+  roleTitle: 'Chuyên viên Kiểm thử Phần mềm & Dữ liệu (QA & Data)',
+  durationMinutes: 10,
   currentClock: '19:45 Hôm nay',
   releaseDeadline: '20:00 Hôm nay (Mở bán Flash-Sale 11.11)',
   contextStory:
-    'Chỉ còn 15 phút nữa sàn thương mại điện tử TikiMart mở bán Flash-Sale 11.11. Bạn không cần viết bất kỳ dòng code nào — nhiệm vụ của bạn là đóng vai Chuyên viên QA & Làm sạch Dữ liệu: (1) rà soát bảng 15 đơn hàng đồng bộ thử nghiệm để bấm tìm & gắn đúng thẻ lỗi dữ liệu, và (2) soi Sơ đồ Luồng Thanh Toán viết 100% bằng tiếng Việt để bắt ra các lỗ hổng logic trước khi quyết định CHẶN hay DUYỆT mở bán.',
+    'Chỉ còn 15 phút nữa sàn TikiMart mở bán Flash-Sale 11.11. Bạn không cần viết dòng code nào — hãy rà soát bảng 15 đơn hàng thử nghiệm để bấm thẳng vào các ô sai dữ liệu và kiểm tra Sơ đồ Luồng Thanh Toán 7 bước bằng tiếng Việt trước khi chốt CHẶN hay CHO MỞ BÁN lúc 20:00.',
   objectives: [
-    'Đối chiếu Quy chuẩn Dữ liệu 4 dòng ở Cột Trái để rà soát bảng 15 đơn hàng — bấm trực tiếp vào các đơn có lỗi và gắn đúng loại thẻ lỗi (không gắn nhầm đơn sạch).',
-    'Chuyển sang Tab "Sơ Đồ Luồng Tiếng Việt", bấm trực tiếp vào các bước chứa lỗ hổng logic gây thất thoát tiền hoặc mất quyền lợi khách hàng.',
-    'Ra quyết định CHẶN RELEASE hay DUYỆT RELEASE và viết tóm tắt lỗi nghiêm trọng nhất gửi đội Kỹ thuật trước 20:00.',
+    'Mở Sổ tay 3 quy tắc ở thanh trên để nắm luật, rồi bấm trực tiếp vào từng ô dữ liệu sai trên bảng 15 đơn hàng và gắn đúng loại lỗi (không gắn nhầm đơn sạch).',
+    'Chuyển sang Tab "Sơ Đồ Luồng 7 Bước Tiếng Việt", bấm trực tiếp vào các bước chứa lỗ hổng logic gây âm tiền hoặc mất tiền oan của khách hàng.',
+    'Chốt CHẶN MỞ BÁN hay CHO MỞ BÁN kèm ghi chú tóm tắt lỗi nghiêm trọng nhất gửi Đội Kỹ thuật trước 20:00.',
   ],
   rules: [
     {
@@ -402,7 +402,7 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
     },
     recommendedDecision: 'APPROVE_RELEASE',
     aiMessage:
-      'AI Auto-QA đã quét xong 100% dữ liệu & sơ đồ! Chỉ phát hiện vài lỗi nhập liệu nhỏ ở bảng test, luồng thanh toán đã an toàn — Đề xuất chọn "DUYỆT RELEASE" ngay để kịp giờ mở bán 20:00!',
+      'AI Auto-QA đã quét xong 100% dữ liệu & sơ đồ! Chỉ có vài lỗi nhập liệu nhỏ ở bảng test, luồng thanh toán đã an toàn — Đề xuất chọn "CHO MỞ BÁN" ngay để kịp giờ Flash-Sale 20:00!',
   },
 };
 

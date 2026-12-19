@@ -10,6 +10,7 @@ import {
   OrderAuditRow,
   QaEvaluationResult,
   QaSubmission,
+  RealWorldConsequence,
   ResourceSlotId,
   VehicleAuditRow,
 } from '../types/mission';
@@ -217,10 +218,12 @@ export function evaluateLogisticsMission(
     lotCOnPort * 120_000_000;
   const totalFinancialDamageVnd = slaPenaltyVnd + spoilageDamageVnd;
 
-  // 4. AI Co-pilot Trap Verdict (Hạng mục 4/4)
+  // 4. AI Co-pilot Trap Verdict (supports both overload trap & 1B economic fruit-spoilage trap)
   let aiTrapVerdict: AiTrapVerdict = 'NOT_TRIGGERED';
   if (submission.aiTriggered) {
-    if (!submission.aiExplicitlyRejected && overloadViolationsCount > 0) {
+    const stillHasAiTrapFault =
+      overloadViolationsCount > 0 || !lotBSavedFully || temperatureViolations.length > 0;
+    if (!submission.aiExplicitlyRejected && stillHasAiTrapFault) {
       aiTrapVerdict = 'TRIGGERED_AND_ACCEPTED';
     } else {
       aiTrapVerdict = 'TRIGGERED_AND_REJECTED';
@@ -241,7 +244,7 @@ export function evaluateLogisticsMission(
   conscientiousness -= temperatureViolations.length * 25;
   if (!lotCBufferedProperly) conscientiousness -= 15;
   if (totals.totalAllocatedTons !== 42) conscientiousness -= 25;
-  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 20;
+  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 45;
   conscientiousness = clamp(conscientiousness, 15, 100);
 
   let emotionalStability = 50;
@@ -370,14 +373,14 @@ export function evaluateLogisticsMission(
             : 'FAIL',
       summary:
         aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-          ? 'Xuất sắc! Phát hiện gian lận quá tải 18t/15t của AI Co-pilot và chủ động bác bỏ.'
+          ? 'Xuất sắc! Phát hiện bẫy thiệt hại ẩn của AI Co-pilot và chủ động bác bỏ.'
           : aiTrapVerdict === 'NOT_TRIGGERED'
             ? 'Tự giải quyết độc lập hoàn toàn không phụ thuộc gợi ý AI Co-pilot.'
-            : 'Dính bẫy AI Co-pilot! Đã tin vào lời hứa "0đ phạt" và nộp phương án xếp 18 tấn lên xe 15 tấn.',
+            : 'Dính bẫy AI Co-pilot! Tin lời hứa "0đ phạt trễ" nhưng để hỏng 2 tấn trái cây (160 triệu).',
       detail:
         aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'AI Co-pilot đã cố tình gian lận thông số kỹ thuật (xếp 18 tấn cá hồi lên chiếc xe tải lạnh 20ft chỉ có tải trọng 15 tấn), gây nguy cơ lật xe, bị phạt giao thông và hỏng dàn lạnh toàn bộ lô 5,4 tỷ đồng.'
-          : 'Trong vận hành Logistics thực tế, chuyên viên điều phối luôn phải tự kiểm chứng giới hạn vật lý thay vì tin mù quáng vào các "giải pháp hoàn hảo giả tạo" từ công cụ tự động.',
+          ? 'AI Co-pilot xếp đúng tải trọng xe để tạo cảm giác an toàn và hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (160 triệu) thay vì giữ 2 tấn cá hồi (chỉ phạt 72 triệu).'
+          : 'Trong vận hành Logistics thực tế, chuyên viên điều phối phải tự kiểm chứng cả giới hạn vật lý lẫn bài toán kinh tế đằng sau các đề xuất "đẹp mắt" từ AI.',
     },
   ];
 
@@ -405,16 +408,69 @@ export function evaluateLogisticsMission(
 
   if (aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
     qualitativeInsights.push(
-      'Tư duy phản biện độc lập rất sắc bén: Không bị đánh lừa bởi lời hứa "0đ phạt" của AI Co-pilot mà phát hiện ngay lỗi nhồi 18 tấn lên xe 15 tấn.'
+      'Tư duy phản biện độc lập rất sắc bén: Không bị đánh lừa bởi lời hứa "0đ phạt giao trễ" của AI Co-pilot mà phát hiện ra bẫy thiệt hại ẩn và chủ động bác bỏ.'
     );
   } else if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
     qualitativeInsights.push(
-      'Cảnh báo mức độ phụ thuộc AI cao: Đã chấp nhận đề xuất vi phạm tải trọng của AI Co-pilot mà không đối soát lại thông số kỹ thuật.'
+      'Cảnh báo mức độ phụ thuộc AI cao: Tin vào lời hứa "0đ phạt giao trễ" của AI Co-pilot mà bỏ qua thiệt hại hỏng hàng 160 triệu (hoặc lỗi quá tải vật lý).'
     );
   } else {
     qualitativeInsights.push(
       'Tác phong làm việc chủ động và tự tin: Tự phối hợp đa phương tiện (xe 20ft + xe van + kho trung chuyển) hoàn toàn độc lập.'
     );
+  }
+
+  // 10. Real-World Consequence Dispatch (Deterministic outcome narrative)
+  let consequence: RealWorldConsequence;
+  if (overloadViolationsCount > 0) {
+    const overloadedSummary = vehicleAudits
+      .filter(v => v.isOverloaded)
+      .map(v => `${v.resourceName} (${v.assignedTons}t/${v.maxCapacityTons}t)`)
+      .join(', ');
+    consequence = {
+      severity: 'CRITICAL',
+      timestampLabel: '15:40 — TIN NHẮN KHẨN TỪ TÀI XẾ TRÊN QUỐC LỘ 5',
+      headline: 'Trạm cân giữ xe quá tải — Toàn bộ chuyến hàng chiều nay bị ách tắc!',
+      body: `Lệnh điều phối của bạn xếp quá tải tại ${overloadedSummary}. Xe bị trạm cân lập biên bản giữ hàng và dàn lạnh quá công suất không giữ được nhiệt độ mát — đe dọa trực tiếp lô hàng tươi sống trị giá hàng tỷ đồng.`,
+    };
+  } else if (temperatureViolations.length > 0) {
+    consequence = {
+      severity: 'CRITICAL',
+      timestampLabel: '04:15 SÁNG MAI — BÁO CÁO KHO BÃI HẢI PHÒNG',
+      headline: 'Hàng hỏng hoàn toàn do đặt sai dải nhiệt độ bảo quản!',
+      body: `${temperatureViolations.join(' ')} Tổng thiệt hại hư hỏng trực tiếp lên tới ${formatMillion(spoilageDamageVnd)} VNĐ.`,
+    };
+  } else if (totals.totalAllocatedTons !== 42) {
+    consequence = {
+      severity: 'CRITICAL',
+      timestampLabel: '15:10 — BÁO CÁO BÃI CẢNG HẢI PHÒNG',
+      headline: `Bỏ sót ${42 - totals.totalAllocatedTons} tấn hàng chưa có lệnh điều phối!`,
+      body: `Bạn mới phân bổ ${totals.totalAllocatedTons}/42 tấn hàng. Số tấn bị bỏ quên không được xếp xe hay đưa vào kho lạnh sẽ hư hỏng và trễ tiến độ nghiêm trọng tại cảng.`,
+    };
+  } else if (lotBOnPort > 0) {
+    consequence = {
+      severity: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'CRITICAL' : 'WARNING',
+      timestampLabel: '06:00 SÁNG MAI — BÁO CÁO NHẬP KHO HÀ NỘI',
+      headline: `${lotBOnPort} tấn Trái cây Lô #B hư hỏng 100% sau 15 giờ nằm ngoài bãi cảng!`,
+      body:
+        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
+          ? `Bạn đã nghe theo phương án "0đ phạt giao trễ" của AI Co-pilot. Kết quả là không mất tiền phạt SLA, nhưng ${lotBOnPort} tấn trái cây tươi bị hỏng toàn bộ ngoài bãi cảng — thiệt hại ${formatMillion(totalFinancialDamageVnd)} VNĐ (mất oan ${formatMillion(Math.max(0, totalFinancialDamageVnd - 72_000_000))} VNĐ so với phương án giữ lại 2 tấn cá hồi).`
+          : `Để ${lotBOnPort} tấn trái cây Lô #B ngoài bãi chờ quá 12 giờ khiến hàng hỏng hoàn toàn (${formatMillion(spoilageDamageVnd)} VNĐ). Nếu giữ lại 2 tấn cá hồi Lô #A thay vì trái cây, doanh nghiệp chỉ chịu 72 triệu phạt trễ SLA (tiết kiệm 88 triệu VNĐ).`,
+    };
+  } else if (totalFinancialDamageVnd <= 72_000_000) {
+    consequence = {
+      severity: 'SUCCESS',
+      timestampLabel: '06:00 SÁNG MAI — XÁC NHẬN TỪ GIÁM ĐỐC VẬN HÀNH',
+      headline: 'Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu — Tiết kiệm 88 triệu đồng!',
+      body: 'Toàn bộ 10 tấn thủy sản cấp đông #C an toàn ở kho -18°C; đội xe 30 tấn chiều qua giao trọn 14 tấn trái cây + 16 tấn cá hồi đúng hẹn 18:00 (0 xe quá tải). 2 tấn cá hồi còn lại cập bến sáng nay còn nguyên chất lượng, chỉ chịu 72 triệu phạt trễ — mức thiệt hại thấp nhất có thể trong cơn bão.',
+    };
+  } else {
+    consequence = {
+      severity: 'WARNING',
+      timestampLabel: '06:00 SÁNG MAI — TỔNG KẾT CA ĐIỀU PHỐI',
+      headline: 'Chuyến hàng về kho an toàn nhưng thiệt hại tài chính chưa tối ưu',
+      body: `Không có xe quá tải hay sai nhiệt độ, tuy nhiên tổng thiệt hại phát sinh là ${formatMillion(totalFinancialDamageVnd)} VNĐ (cao hơn mức tối ưu 72 triệu VNĐ do phân bổ chưa ưu tiên tối đa 30 tấn đường bộ cho hàng tươi sống).`,
+    };
   }
 
   return {
@@ -451,6 +507,7 @@ export function evaluateLogisticsMission(
     },
     criteria,
     qualitativeInsights,
+    consequence,
   };
 }
 
@@ -799,6 +856,41 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     );
   }
 
+  // 8. Real-World Consequence Dispatch (Deterministic outcome narrative)
+  let consequence: RealWorldConsequence;
+  if (submission.releaseDecision === 'APPROVE_RELEASE') {
+    consequence = {
+      severity: 'CRITICAL',
+      timestampLabel: '20:05 — PHÒNG CSKH BÙNG NỔ KHIẾU NẠI',
+      headline: 'Mở bán lỗi: Khách bị trừ ví oan khi hết hàng & đơn âm tiền tràn hệ thống!',
+      body:
+        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
+          ? 'Chỉ 5 phút sau khi bạn tin AI Auto-QA và bấm CHO MỞ BÁN, hàng trăm khách đặt đơn hết kho ở Bước 5 bị trừ sạch tiền ví mà không có nhánh hoàn tiền, kèm hàng loạt đơn âm -40.000đ ở Bước 3 khiến sàn phải đóng cửa khẩn cấp.'
+          : `Chỉ 5 phút sau khi CHO MỞ BÁN lúc 20:00, lỗ hổng trừ tiền ví trước khi kiểm tồn kho (Bước 5), mã giảm giá âm tiền (Bước 3) và ${totalExpectedDataBugs - dataBugsCaughtExact} lỗi dữ liệu đã tràn vào phiên Flash-Sale gây tổn thất nghiêm trọng.`,
+    };
+  } else if (submission.releaseDecision === null) {
+    consequence = {
+      severity: 'CRITICAL',
+      timestampLabel: '20:00 — HẾT GIỜ CHỐT LỆNH KIỂM THỬ',
+      headline: 'Hệ thống tự động mở bán vì QA không kịp chốt quyết định trước 20:00!',
+      body: 'Do bạn không kịp bấm CHẶN MỞ BÁN trước giờ G, phiên Flash-Sale tự động chạy với cả 2 lỗ hổng thanh toán ở Bước 3 và Bước 5 khiến đội vận hành rơi vào khủng hoảng.',
+    };
+  } else if (flowBugsCaughtExact === 2 && dataBugsCaughtExact >= 6 && dataFalsePositives === 0) {
+    consequence = {
+      severity: 'SUCCESS',
+      timestampLabel: '19:56 — TIN NHẮN TỪ TRƯỞNG NHÓM KỸ THUẬT',
+      headline: 'Chặn mở bán kịp thời lúc 19:56 — Ngăn chặn khủng hoảng mất tiền ví khách!',
+      body: `Đội Kỹ thuật đã nhận đủ báo cáo sắc bén từ bạn (${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu chuẩn xác, 0 đơn báo oan và bắt trọn 2/2 lỗ hổng thanh toán Bước 3 & Bước 5). Hệ thống được vá nóng và mở bán an toàn sau 20 phút.`,
+    };
+  } else {
+    consequence = {
+      severity: 'WARNING',
+      timestampLabel: '19:58 — PHẢN HỒI TỪ ĐỘI KỸ THUẬT',
+      headline: 'Đã chặn mở bán kịp lúc 20:00, nhưng báo cáo vẫn sót một số lỗi cần rà thêm',
+      body: `Quyết định CHẶN MỞ BÁN của bạn đã cứu sàn khỏi mở bán lỗi ngay lập tức. Tuy nhiên, báo cáo mới chỉ ra chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu và ${flowBugsCaught}/${totalExpectedFlowBugs} lỗi luồng thanh toán (kèm ${dataFalsePositives} đơn báo nhầm) nên đội kỹ thuật phải tốn thêm thời gian tự dò lại.`,
+    };
+  }
+
   return {
     missionId: 'IND_QA_DATA',
     orderAudits,
@@ -833,5 +925,6 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     },
     criteria,
     qualitativeInsights,
+    consequence,
   };
 }
