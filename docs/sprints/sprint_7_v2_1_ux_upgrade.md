@@ -30,13 +30,13 @@ flowchart LR
     ISS01 --> ISS05["ISS-05: Debrief v2.1<br/>(Hậu quả đời thực + 8h/ngày)"]
 ```
 
-| Thứ tự | Mã Issue | Tên Issue | Nhánh Git đề xuất | Phụ thuộc | Trạng thái |
+| Thứ tự | Mã Issue | Tên Issue | Nhánh Git / Commit | Phụ thuộc | Trạng thái |
 | :---: | :---: | :--- | :--- | :---: | :---: |
-| **1** | **`ISS-01`** | Nền tảng UI: CSS Motion 3 điểm chạm, Popover Sổ tay & dọn `AppShell` | `refactor/iss-01-ui-foundation` | Không | `OPEN` |
-| **2** | **`ISS-02`** | Landing & $H_4$: Đổi Hook Pain-Point & 5 Thẻ ngành Fake Door bấm được | `feat/iss-02-fake-door-h4` | `ISS-01` | `OPEN` |
-| **3** | **`ISS-03`** | Logistics v2.1: Bàn điều phối 1 màn hình với Khung Xe/Kho SVG 2D | `feat/iss-03-logistics-svg-board` | `ISS-01` | `OPEN` |
-| **4** | **`ISS-04`** | QA / Dữ liệu v2.1: Mặt tiền 1 tâm điểm & `Click-to-Flag` thẳng vào ô | `feat/iss-04-qa-click-to-flag` | `ISS-01` | `OPEN` |
-| **5** | **`ISS-05`** | Debrief v2.1: Hậu quả đời thực, tiết lộ theo nhịp & câu hỏi 8 tiếng/ngày | `feat/iss-05-debrief-consequence` | `ISS-01` | `OPEN` |
+| **1** | **`ISS-01`** | Nền tảng UI: CSS Motion 3 điểm chạm, Popover Sổ tay & dọn `AppShell` | `f5287e4` (`feat/sprint-7-v2-1-ux-upgrade`) | Không | `DONE` |
+| **2** | **`ISS-02`** | Landing & $H_4$: Đổi Hook Pain-Point & 5 Thẻ ngành Fake Door bấm được | `95c2759` (`feat/sprint-7-v2-1-ux-upgrade`) | `ISS-01` | `DONE` |
+| **3** | **`ISS-03`** | Logistics v2.1: Bàn điều phối 1 màn hình với Khung Xe/Kho SVG 2D (AI 1B) | `4445c62` (`feat/sprint-7-v2-1-ux-upgrade`) | `ISS-01` | `DONE` |
+| **4** | **`ISS-04`** | QA / Dữ liệu v2.1: Mặt tiền 1 tâm điểm & `Click-to-Flag` thẳng vào ô | `762252b` (`feat/sprint-7-v2-1-ux-upgrade`) | `ISS-01` | `DONE` |
+| **5** | **`ISS-05`** | Debrief v2.1: Hậu quả đời thực, tiết lộ theo nhịp & câu hỏi 8 tiếng/ngày | `1298ef8` (`feat/sprint-7-v2-1-ux-upgrade`) | `ISS-01` | `DONE` |
 
 ---
 
@@ -50,9 +50,9 @@ flowchart LR
   - Tạo component dùng chung `RulebookPopover.tsx` để mọi nhiệm vụ đẩy **Sổ tay 3 quy tắc + Bối cảnh** vào lớp Thứ cấp (Luật 2).
   - Gỡ badge trang trí `TELEMETRY: ACTIVE (<50ms)` khỏi `AppShell.tsx` theo Luật 1 (*Có dùng mới hiện*).
 - **Acceptance Criteria:**
-  - [ ] Không cài thêm bất kỳ thư viện animation nào trong `package.json`.
-  - [ ] `RulebookPopover` mở/đóng mượt bằng click/chạm và phím `Escape`.
-  - [ ] `npm run type-check && npm test && npm run build` PASS 100%.
+  - [x] Không cài thêm bất kỳ thư viện animation nào trong `package.json`.
+  - [x] `RulebookPopover` mở/đóng mượt bằng click/chạm và phím `Escape`.
+  - [x] `npm run type-check && npm test && npm run build` PASS 100%.
 
 ---
 
@@ -63,9 +63,9 @@ flowchart LR
   - *Mặt tiền:* Hook ngắn gọn đánh vào nỗi sợ chọn nhầm ngành & thử thách AI + 2 thẻ nhiệm vụ chính (*Logistics*, *QA/Dữ liệu*) + lưới 5 thẻ Fake Door (*Kế toán – Tài chính*, *Marketing & Sự kiện*, *Luật Kinh tế*, *Thiết kế UI/UX*, *Y – Điều dưỡng*).
   - *Cắt bỏ:* Gỡ bỏ 3 hộp giải thích nguyên lý trang trí và badge `Độ tin cậy %` trên màn hình chọn ngành.
 - **Acceptance Criteria:**
-  - [ ] Bấm bất kỳ thẻ Fake Door nào → tăng đếm `localStorage`, bắn `fake_door_clicked` qua `TelemetryBus`, mở modal xác nhận nhu cầu & mời thử 1 trong 2 nhiệm vụ mẫu.
-  - [ ] Có nút phụ gọn nhẹ xem tổng hợp số lượt bấm $H_4$ cho nhóm nghiên cứu ĐMST.
-  - [ ] Có Unit/Integration test xác minh đếm Fake Door & `TelemetryBus`.
+  - [x] Bấm bất kỳ thẻ Fake Door nào → tăng đếm `localStorage`, bắn `fake_door_clicked` qua `TelemetryBus`, mở modal xác nhận nhu cầu & mời thử 1 trong 2 nhiệm vụ mẫu.
+  - [x] Có nút phụ gọn nhẹ xem tổng hợp số lượt bấm $H_4$ cho nhóm nghiên cứu ĐMST.
+  - [x] Có Unit/Integration test xác minh đếm Fake Door & `TelemetryBus`.
 
 ---
 
@@ -78,10 +78,10 @@ flowchart LR
   - *Popover (Thứ cấp):* Bối cảnh bão cảng Hải Phòng & Sổ tay 3 quy tắc điều phối qua `RulebookPopover`.
   - *Cắt bỏ:* Không hiện tổng tiền tỷ không dùng, không hiện cột thống kê thừa, không tự bịa thẻ khởi động/chip câu mẫu.
 - **Acceptance Criteria:**
-  - [ ] Hỗ trợ song song `Click-to-Assign` (chọn lô viền `#fa9000` → bấm xe SVG) và `Drag-and-Drop` HTML5; dùng mượt trên laptop & mobile.
-  - [ ] Vượt định mức tải trọng hoặc sai dải nhiệt độ → khung xe SVG rung `200ms` (`.fault-shake`) và chuyển thanh/viền sang `#c31833` tức thì.
-  - [ ] Gọn trong 1 khung màn hình laptop `1280×800`, giữ kỷ luật màu `#ffffff / #fa9000 / #c31833`.
-  - [ ] Toàn bộ test Logistics & build PASS 100%.
+  - [x] Hỗ trợ song song `Click-to-Assign` (chọn lô viền `#fa9000` → bấm xe SVG) và `Drag-and-Drop` HTML5; dùng mượt trên laptop & mobile.
+  - [x] Vượt định mức tải trọng hoặc sai dải nhiệt độ → khung xe SVG rung `200ms` (`.fault-shake`) và chuyển thanh/viền sang `#c31833` tức thì.
+  - [x] Gọn trong 1 khung màn hình laptop `1280×800`, giữ kỷ luật màu `#ffffff / #fa9000 / #c31833`.
+  - [x] Toàn bộ test Logistics & build PASS 100%.
 
 ---
 
@@ -94,9 +94,9 @@ flowchart LR
   - *Popover (Thứ cấp):* Sổ tay 3 quy tắc kiểm tra dữ liệu bình dân (0 thuật ngữ chuyên môn) qua `RulebookPopover`.
   - *Cắt bỏ:* Gỡ hoàn toàn cột trái cố định, gỡ hộp *"Thống kê thẻ lỗi đã gắn"*, gỡ nhãn `actor` trang trí trên 7 khối sơ đồ luồng.
 - **Acceptance Criteria:**
-  - [ ] Người chơi bấm thẳng vào **từng Ô dữ liệu** (`Ngày`, `SĐT`, `Đơn giá`, `Thành tiền`, `Địa chỉ`...) để sáng viền `#fa9000` và gắn/gỡ cờ lỗi `#c31833` ngay tại ô.
-  - [ ] Nút `Xóa thẻ` reset đồng bộ cả cờ `aiTriggered` và `aiExplicitlyRejected`.
-  - [ ] Không lộ đáp án thật trong Sổ tay Popover; toàn bộ test QA & build PASS 100%.
+  - [x] Người chơi bấm thẳng vào **từng Ô dữ liệu** (`Ngày`, `SĐT`, `Đơn giá`, `Thành tiền`, `Địa chỉ`...) để sáng viền `#fa9000` và gắn/gỡ cờ lỗi `#c31833` ngay tại ô.
+  - [x] Nút `Xóa thẻ` reset đồng bộ cả cờ `aiTriggered` và `aiExplicitlyRejected`.
+  - [x] Không lộ đáp án thật trong Sổ tay Popover; toàn bộ test QA & build PASS 100%.
 
 ---
 
@@ -109,6 +109,6 @@ flowchart LR
   - Bổ sung khối **Câu hỏi quy đổi lao động ("8 tiếng mỗi ngày")** (*Hào hứng / Chấp nhận được / Kiệt sức — Không hợp*), ghi nhận sự kiện `work_endurance_reflected` qua `TelemetryBus` và tôn vinh giá trị **"Loại trừ sớm ngành không hợp"**.
   - *(Ghi chú phạm vi: Không làm khối "Đọc vị thói quen thao tác").*
 - **Acceptance Criteria:**
-  - [ ] Hậu quả đời thực khớp chính xác 100% với trạng thái quá tải / hỏng hàng / chặn Release của bài làm.
-  - [ ] Giữ nguyên bất biến `IT-BLIND-01` khi bấm tiếp sang `BlindMatchingCards`.
-  - [ ] Toàn bộ bộ test (unit + integration) & `wrangler deploy --dry-run` PASS 100%.
+  - [x] Hậu quả đời thực khớp chính xác 100% với trạng thái quá tải / hỏng hàng / chặn Release của bài làm.
+  - [x] Giữ nguyên bất biến `IT-BLIND-01` khi bấm tiếp sang `BlindMatchingCards`.
+  - [x] Toàn bộ bộ test (unit + integration) & `wrangler deploy --dry-run` PASS 100%.
