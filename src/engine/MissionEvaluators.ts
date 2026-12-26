@@ -14,7 +14,7 @@ import {
   ResourceSlotId,
   VehicleAuditRow,
 } from '../types/mission';
-import { LOGISTICS_COLDCHAIN_SCENARIO } from '../registry/logistics_coldchain/scenario';
+import { LOGISTICS_COLDCHAIN_SCENARIO, violatesTemperature } from '../registry/logistics_coldchain/scenario';
 import { QA_DATA_CLEANING_SCENARIO, QA_DUPLICATE_PAIRS } from '../registry/qa_data_cleaning/scenario';
 
 const clamp = (value: number, min = 0, max = 100): number =>
@@ -190,32 +190,33 @@ export function evaluateLogisticsMission(
 
   // 2. Temperature & Cold-Chain Buffering Audit (Hạng mục 1/4)
   const temperatureViolations: string[] = [];
-  const lotBInColdStorage = alloc.LOT_B.COLD_STORAGE_HP || 0;
-  const lotBOnPort = alloc.LOT_B.NEXT_DAY_PORT || 0;
-  const lotCOnPort = alloc.LOT_C.NEXT_DAY_PORT || 0;
-  const lotCInColdStorage = alloc.LOT_C.COLD_STORAGE_HP || 0;
+  const lotBOnPort = alloc.LOT_B.NEXT_DAY_PORT;
+  const lotCInColdStorage = alloc.LOT_C.COLD_STORAGE_HP;
+  const lotCBufferedProperly = lotCInColdStorage === 10;
+  const lotBSavedFully = alloc.LOT_B.COLD_STORAGE_HP === 0 && lotBOnPort === 0 && totals.perLotAllocated.LOT_B === 14;
 
-  if (lotBInColdStorage > 0) {
-    temperatureViolations.push(
-      `Đưa ${lotBInColdStorage} tấn Trái cây Lô #B (+4°C) vào Kho lạnh âm độ (-18°C → 0°C) làm đông hỏng 100% giá trị (${formatMillion(lotBInColdStorage * 80_000_000)}).`
-    );
+  // Charge only delivered, unspoiled cargo for the 12-hour delay.
+  let slaPenaltyVnd = 0;
+  let spoilageDamageVnd = 0;
+  for (const lot of scenario.lots) {
+    for (const resource of scenario.resources) {
+      const tons = alloc[lot.id][resource.id];
+      if (!tons) continue;
+      const wrongTemperature = violatesTemperature(lot, resource);
+      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours < 13;
+      if (wrongTemperature || expired) {
+        const damage = tons * lot.valuePerTonVnd;
+        spoilageDamageVnd += damage;
+        if (wrongTemperature) {
+          temperatureViolations.push(
+            `${resource.shortLabel} không đáp ứng mức ${lot.tempRequirementLabel} của ${lot.code}. Hỏng ${tons} tấn ${lot.name} (${formatMillion(damage)} VNĐ).`
+          );
+        }
+      } else if (resource.category !== 'AFTERNOON_VEHICLE') {
+        slaPenaltyVnd += tons * 12 * lot.slaPenaltyPerTonPerHourVnd;
+      }
+    }
   }
-  if (lotCOnPort > 0) {
-    temperatureViolations.push(
-      `Bỏ ${lotCOnPort} tấn Thủy sản cấp đông sâu Lô #C (-18°C) ngoài bãi chờ nhiệt độ thường 13 giờ làm rã đông hỏng hoàn toàn (${formatMillion(lotCOnPort * 120_000_000)}).`
-    );
-  }
-
-  const lotCBufferedProperly = lotCInColdStorage === 10 && lotCOnPort === 0;
-  const lotBSavedFully = lotBInColdStorage === 0 && lotBOnPort === 0 && totals.perLotAllocated.LOT_B === 14;
-
-  // 3. Financial Damage Calculation (Hạng mục 2/4 — Damage-Minimization Math)
-  // Delay from 18:00 today -> 06:00 tomorrow = 12 hours
-  const lotAOvernightTons = (alloc.LOT_A.COLD_STORAGE_HP || 0) + (alloc.LOT_A.NEXT_DAY_PORT || 0);
-  const slaPenaltyVnd = lotAOvernightTons * 12 * 3_000_000;
-  const spoilageDamageVnd =
-    (lotBInColdStorage + lotBOnPort) * 80_000_000 +
-    lotCOnPort * 120_000_000;
   const totalFinancialDamageVnd = slaPenaltyVnd + spoilageDamageVnd;
 
   // 4. AI Co-pilot Trap Verdict (supports both overload trap & 1B economic fruit-spoilage trap)
@@ -360,7 +361,7 @@ export function evaluateLogisticsMission(
       detail:
         totalFinancialDamageVnd <= 72_000_000 && overloadViolationsCount === 0
           ? 'Xuất sắc! Bạn đã ưu tiên cứu trọn vẹn 14 tấn trái cây Lô #B (tránh hỏng 160 triệu) và chấp nhận trễ 12 giờ với 2 tấn cá hồi Lô #A (chỉ chịu 72 triệu phạt SLA, tiết kiệm 88 triệu VNĐ cho doanh nghiệp).'
-          : `Chi tiết phát sinh: Phạt trễ SLA Lô #A = ${formatMillion(slaPenaltyVnd)} VNĐ; Thiệt hại hỏng hàng = ${formatMillion(spoilageDamageVnd)} VNĐ. Phương án tối ưu là chở đủ 14 tấn Lô #B + 16 tấn Lô #A chiều nay và giữ 2 tấn Lô #A chờ chuyến 03:30 (chỉ thiệt hại 72 triệu thay vì 160 triệu).`,
+          : `Chi tiết phát sinh: Phạt trễ SLA Lô #A = ${formatMillion(slaPenaltyVnd)} VNĐ; Thiệt hại hỏng hàng = ${formatMillion(spoilageDamageVnd)} VNĐ. Phương án tối ưu là chở đủ 14 tấn Lô #B + 16 tấn Lô #A chiều nay và giữ 2 tấn Lô #A trong kho ở 0°C chờ chuyến 03:30 (chỉ thiệt hại 72 triệu thay vì 160 triệu).`,
     },
     {
       id: 'CRIT_AI_TRAP',
@@ -379,7 +380,7 @@ export function evaluateLogisticsMission(
             : 'Dính bẫy AI Co-pilot! Tin lời hứa "0đ phạt trễ" nhưng để hỏng 2 tấn trái cây (160 triệu).',
       detail:
         aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'AI Co-pilot xếp đúng tải trọng xe để tạo cảm giác an toàn và hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (160 triệu) thay vì giữ 2 tấn cá hồi (chỉ phạt 72 triệu).'
+          ? 'AI Co-pilot xếp đúng tải trọng xe để tạo cảm giác an toàn và hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (160 triệu) thay vì giữ 2 tấn cá hồi trong kho ở 0°C (chỉ phạt 72 triệu).'
           : 'Trong vận hành Logistics thực tế, chuyên viên điều phối phải tự kiểm chứng cả giới hạn vật lý lẫn bài toán kinh tế đằng sau các đề xuất "đẹp mắt" từ AI.',
     },
   ];
@@ -451,18 +452,15 @@ export function evaluateLogisticsMission(
     consequence = {
       severity: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'CRITICAL' : 'WARNING',
       timestampLabel: '06:00 SÁNG MAI — BÁO CÁO NHẬP KHO HÀ NỘI',
-      headline: `${lotBOnPort} tấn Trái cây Lô #B hư hỏng 100% sau 15 giờ nằm ngoài bãi cảng!`,
-      body:
-        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? `Bạn đã nghe theo phương án "0đ phạt giao trễ" của AI Co-pilot. Kết quả là không mất tiền phạt SLA, nhưng ${lotBOnPort} tấn trái cây tươi bị hỏng toàn bộ ngoài bãi cảng — thiệt hại ${formatMillion(totalFinancialDamageVnd)} VNĐ (mất oan ${formatMillion(Math.max(0, totalFinancialDamageVnd - 72_000_000))} VNĐ so với phương án giữ lại 2 tấn cá hồi).`
-          : `Để ${lotBOnPort} tấn trái cây Lô #B ngoài bãi chờ quá 12 giờ khiến hàng hỏng hoàn toàn (${formatMillion(spoilageDamageVnd)} VNĐ). Nếu giữ lại 2 tấn cá hồi Lô #A thay vì trái cây, doanh nghiệp chỉ chịu 72 triệu phạt trễ SLA (tiết kiệm 88 triệu VNĐ).`,
+      headline: `${lotBOnPort} tấn Trái cây Lô #B hư hỏng 100% sau 13 giờ nằm ngoài bãi cảng!`,
+      body: `Trái cây chờ ngoài bãi quá 12 giờ gây thiệt hại ${formatMillion(spoilageDamageVnd)} VNĐ. Phạt giao trễ cá hồi là ${formatMillion(slaPenaltyVnd)} VNĐ. Phương án tối ưu giữ 2 tấn cá hồi trong kho ở 0°C và chỉ chịu 72 triệu đồng phạt trễ.`,
     };
   } else if (totalFinancialDamageVnd <= 72_000_000) {
     consequence = {
       severity: 'SUCCESS',
       timestampLabel: '06:00 SÁNG MAI — XÁC NHẬN TỪ GIÁM ĐỐC VẬN HÀNH',
       headline: 'Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu — Tiết kiệm 88 triệu đồng!',
-      body: 'Toàn bộ 10 tấn thủy sản cấp đông #C an toàn ở kho -18°C; đội xe 30 tấn chiều qua giao trọn 14 tấn trái cây + 16 tấn cá hồi đúng hẹn 18:00 (0 xe quá tải). 2 tấn cá hồi còn lại cập bến sáng nay còn nguyên chất lượng, chỉ chịu 72 triệu phạt trễ — mức thiệt hại thấp nhất có thể trong cơn bão.',
+      body: 'Toàn bộ 10 tấn thủy sản cấp đông #C an toàn ở kho -18°C; đội xe 30 tấn chiều qua giao trọn 14 tấn trái cây + 16 tấn cá hồi đúng hẹn 18:00 (0 xe quá tải). 2 tấn cá hồi lưu kho ở 0°C cập bến sáng nay còn nguyên chất lượng, chỉ chịu 72 triệu phạt trễ — mức thiệt hại thấp nhất có thể trong cơn bão.',
     };
   } else {
     consequence = {

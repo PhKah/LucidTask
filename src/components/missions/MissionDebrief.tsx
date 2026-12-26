@@ -116,11 +116,11 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
     {/* Financial Damage Comparison */}
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="p-4 border-2 border-black bg-white">
-        <div className="text-[11px] font-bold uppercase text-muted-gray">
+        <div className="text-xs font-bold uppercase text-muted-gray">
           Thiệt hại từ phương án của bạn
         </div>
         <div
-          className={`text-xl font-mono font-black mt-1 ${
+          className={`text-xl tabular-nums font-black mt-1 ${
             ev.totalFinancialDamageVnd <= 72_000_000 && ev.overloadViolationsCount === 0
               ? 'text-black'
               : 'text-live-red'
@@ -128,14 +128,14 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         >
           {formatVnd(ev.totalFinancialDamageVnd)}
         </div>
-        <div className="text-[11px] text-muted-gray mt-1">
-          Phạt SLA: {formatVnd(ev.slaPenaltyVnd)} • Hỏng hàng: {formatVnd(ev.spoilageDamageVnd)}
+        <div className="text-xs text-muted-gray mt-1">
+          Phạt giao trễ: {formatVnd(ev.slaPenaltyVnd)} • Hỏng hàng: {formatVnd(ev.spoilageDamageVnd)}
         </div>
-        <div className="mt-2 pt-2 border-t border-hairline text-[11px]">
+        <div className="mt-2 pt-2 border-t border-hairline text-xs">
           {ev.estimatedDamageMillionVnd !== undefined && ev.estimatedDamageMillionVnd !== null ? (
             <span className="font-bold text-black">
               Số bạn tự tính trước đó:{' '}
-              <span className="font-mono">{ev.estimatedDamageMillionVnd} triệu VNĐ</span>
+              <span className="tabular-nums">{ev.estimatedDamageMillionVnd} triệu VNĐ</span>
               {Math.abs(ev.estimatedDamageMillionVnd * 1_000_000 - ev.totalFinancialDamageVnd) <=
               3_000_000
                 ? ' (Khớp chuẩn!)'
@@ -150,22 +150,22 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
       </div>
 
       <div className="p-4 border-2 border-black bg-accent/15">
-        <div className="text-[11px] font-black uppercase text-black">
-          Mức tối ưu chuẩn (Giữ 2t Cá hồi #A)
+        <div className="text-xs font-black uppercase text-black">
+          Mức tối ưu chuẩn (Giữ 2t Cá hồi #A trong kho ở 0°C)
         </div>
-        <div className="text-xl font-mono font-black text-black mt-1">72.000.000đ</div>
-        <div className="text-[11px] text-neutral-900 mt-1">
-          2 tấn × 12 giờ × 3tr SLA (0đ hỏng hàng — Tiết kiệm 88 triệu!)
+        <div className="text-xl tabular-nums font-black text-black mt-1">72.000.000đ</div>
+        <div className="text-xs text-neutral-900 mt-1">
+          Phạt giao trễ 2 tấn × 12 giờ × 3 triệu đồng. Hàng không hỏng.
         </div>
       </div>
 
       <div className="p-4 border border-hairline bg-soft-gray">
-        <div className="text-[11px] font-bold uppercase text-muted-gray">
+        <div className="text-xs font-bold uppercase text-muted-gray">
           Phương án sai phổ biến (Giữ 2t Trái cây #B)
         </div>
-        <div className="text-xl font-mono font-black text-neutral-700 mt-1">160.000.000đ</div>
-        <div className="text-[11px] text-muted-gray mt-1">
-          2 tấn × 80tr hỏng 100% do quá 12h ngoài bãi / âm độ kho đông
+        <div className="text-xl tabular-nums font-black text-neutral-700 mt-1">160.000.000đ</div>
+        <div className="text-xs text-muted-gray mt-1">
+          Hỏng 2 tấn × 80 triệu đồng do chờ ngoài bãi quá 12 giờ hoặc lưu kho HP.
         </div>
       </div>
     </div>
@@ -176,7 +176,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         Bảng Kiểm Toán Tải Trọng Vật Lý &amp; Kho Bãi (Hạng mục 3/4)
       </div>
       <table className="w-full text-xs text-left">
-        <thead className="bg-soft-gray border-b border-black font-black uppercase text-[11px]">
+        <thead className="bg-soft-gray border-b border-black font-black uppercase text-xs">
           <tr>
             <th className="px-4 py-2">Phương tiện / Điểm lưu giữ</th>
             <th className="px-4 py-2 text-right">Đã xếp</th>
@@ -188,8 +188,8 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
           {ev.vehicleAudits.map(row => (
             <tr key={row.resourceId} className={row.isOverloaded ? 'bg-live-red/5' : ''}>
               <td className="px-4 py-2 font-bold text-black">{row.resourceName}</td>
-              <td className="px-4 py-2 text-right font-mono font-bold">{row.assignedTons} tấn</td>
-              <td className="px-4 py-2 text-right font-mono text-muted-gray">
+              <td className="px-4 py-2 text-right tabular-nums font-bold">{row.assignedTons} tấn</td>
+              <td className="px-4 py-2 text-right tabular-nums text-muted-gray">
                 {row.maxCapacityTons !== null ? `${row.maxCapacityTons} tấn` : 'Bãi chờ'}
               </td>
               <td className="px-4 py-2 text-right font-black">
@@ -207,7 +207,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
 
     {ev.contingencyPlanText && ev.contingencyPlanText.trim().length > 0 && (
       <div className="bg-soft-gray border border-black p-3.5 text-xs space-y-1">
-        <div className="font-black uppercase text-[11px] text-black">
+        <div className="font-black uppercase text-xs text-black">
           Bản giải trình bạn đã gửi Giám Đốc Vận Hành:
         </div>
         <p className="text-neutral-800 italic leading-relaxed">&ldquo;{ev.contingencyPlanText}&rdquo;</p>
@@ -221,29 +221,29 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
     {/* Precision / Recall Summary */}
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="p-4 border-2 border-black bg-white">
-        <div className="text-[11px] font-bold uppercase text-muted-gray">
+        <div className="text-xs font-bold uppercase text-muted-gray">
           Săn lỗi Bảng 15 Đơn hàng
         </div>
-        <div className="text-xl font-mono font-black text-black mt-1">
+        <div className="text-xl tabular-nums font-black text-black mt-1">
           {ev.dataBugsCaughtExact} / {ev.totalExpectedDataBugs} lỗi chính xác
         </div>
-        <div className="text-[11px] text-muted-gray mt-1">
+        <div className="text-xs text-muted-gray mt-1">
           Lệch loại thẻ: {ev.dataBugsWrongCategory} • Báo nhầm đơn sạch: {ev.dataFalsePositives}
         </div>
       </div>
 
       <div className="p-4 border-2 border-black bg-white">
-        <div className="text-[11px] font-bold uppercase text-muted-gray">
+        <div className="text-xs font-bold uppercase text-muted-gray">
           Sơ đồ Luồng Thanh toán (7 bước)
         </div>
-        <div className="text-xl font-mono font-black text-black mt-1">
+        <div className="text-xl tabular-nums font-black text-black mt-1">
           {ev.flowBugsCaught} / {ev.totalExpectedFlowBugs} lỗ hổng logic
         </div>
-        <div className="text-[11px] text-muted-gray mt-1">
+        <div className="text-xs text-muted-gray mt-1">
           Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
         </div>
         {ev.tabSwitchCount === 0 && (
-          <div className="text-[11px] font-bold text-live-red mt-1">
+          <div className="text-xs font-bold text-live-red mt-1">
             Cảnh báo: Bạn đã chốt lệnh mà chưa mở Tab 2 (Sơ đồ luồng)!
           </div>
         )}
@@ -256,7 +256,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
             : 'border-live-red bg-live-red/5'
         }`}
       >
-        <div className="text-[11px] font-bold uppercase text-neutral-700">
+        <div className="text-xs font-bold uppercase text-neutral-700">
           Quyết định Mở bán (Release) 20:00
         </div>
         <div
@@ -270,7 +270,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
               ? 'CHƯA CHỐT RELEASE (HẾT GIỜ) — SAI'
               : 'DUYỆT RELEASE — SAI'}
         </div>
-        <div className="text-[11px] text-neutral-800 mt-1">
+        <div className="text-xs text-neutral-800 mt-1">
           Bắt buộc chặn vì còn lỗ hổng âm tiền &amp; trừ ví không hoàn!
         </div>
       </div>
@@ -288,11 +288,11 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
             .map(row => (
               <div key={row.orderCode} className="p-3 flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-mono font-black text-black">{row.orderCode}</div>
-                  <div className="text-[11px] text-muted-gray mt-0.5">{row.explanation}</div>
+                  <div className="tabular-nums font-black text-black">{row.orderCode}</div>
+                  <div className="text-xs text-muted-gray mt-0.5">{row.explanation}</div>
                 </div>
                 <span
-                  className={`px-2 py-0.5 text-[10px] font-black uppercase flex-shrink-0 ${
+                  className={`px-2 py-0.5 text-xs font-black uppercase flex-shrink-0 ${
                     row.status === 'TRUE_POSITIVE'
                       ? 'bg-black text-accent'
                       : row.status === 'WRONG_CATEGORY'
@@ -326,10 +326,10 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
                   <div className="font-bold text-black">
                     Bước {row.stepNumber}: {row.title}
                   </div>
-                  <div className="text-[11px] text-muted-gray mt-0.5">{row.explanation}</div>
+                  <div className="text-xs text-muted-gray mt-0.5">{row.explanation}</div>
                 </div>
                 <span
-                  className={`px-2 py-0.5 text-[10px] font-black uppercase flex-shrink-0 ${
+                  className={`px-2 py-0.5 text-xs font-black uppercase flex-shrink-0 ${
                     row.status === 'CAUGHT_EXACT'
                       ? 'bg-black text-accent'
                       : row.status === 'CAUGHT_PARTIAL'
@@ -353,7 +353,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
 
     {ev.bugReportNote && ev.bugReportNote.trim().length > 0 && (
       <div className="bg-soft-gray border border-black p-3.5 text-xs space-y-1">
-        <div className="font-black uppercase text-[11px] text-black">
+        <div className="font-black uppercase text-xs text-black">
           Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật:
         </div>
         <p className="text-neutral-800 italic leading-relaxed">&ldquo;{ev.bugReportNote}&rdquo;</p>
@@ -433,10 +433,10 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
           <div className="bg-night-navy text-white px-5 py-3 border-2 border-black flex items-center gap-3 self-start sm:self-auto">
             <Award className="w-6 h-6 text-accent" />
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-gray-300">
+              <div className="text-xs font-bold uppercase tracking-widest text-gray-300">
                 ĐIỂM HIỆU SUẤT NHIỆM VỤ
               </div>
-              <div className="font-mono text-2xl font-black leading-none mt-0.5">
+              <div className="tabular-nums text-2xl font-black leading-none mt-0.5">
                 {evaluation.scores.composite} <span className="text-xs text-accent">/ 100</span>
               </div>
             </div>
@@ -448,7 +448,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
           data-testid="consequence-dispatch-card"
           className={`border-2 p-4 sm:p-5 space-y-2 ${consequenceStyle}`}
         >
-          <div className="flex items-center gap-2 text-[11px] font-mono font-black uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs tabular-nums font-black uppercase tracking-wider">
             <Radio
               className={`w-4 h-4 flex-shrink-0 ${
                 consequence.severity === 'CRITICAL'
@@ -515,7 +515,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                   )}
                 </div>
                 <div className="text-xs font-bold text-neutral-900">{crit.summary}</div>
-                <p className="text-[11px] text-muted-gray leading-relaxed">{crit.detail}</p>
+                <p className="text-xs text-muted-gray leading-relaxed">{crit.detail}</p>
               </div>
             ))}
           </div>
@@ -557,7 +557,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                     {opt.label}
                   </div>
                   <div
-                    className={`text-[11px] mt-0.5 ${
+                    className={`text-xs mt-0.5 ${
                       isSelected ? 'text-gray-300' : 'text-muted-gray'
                     }`}
                   >

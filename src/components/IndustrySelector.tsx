@@ -81,7 +81,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             </h2>
           </div>
           {completedMissionIds.length > 0 && (
-            <span className="text-xs font-mono font-black bg-black text-white px-2.5 py-1">
+            <span className="text-xs tabular-nums font-black bg-black text-white px-2.5 py-1">
               ĐÃ HOÀN THÀNH: {completedMissionIds.length} / 2
             </span>
           )}
@@ -99,10 +99,10 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-[10px] font-black bg-accent text-black px-2 py-0.5 border border-black uppercase tracking-wider">
+                    <span className="text-xs font-black bg-accent text-black px-2 py-0.5 border border-black uppercase tracking-wider">
                       {ind.shortTag}
                     </span>
-                    <div className="flex items-center gap-1 text-xs font-mono font-bold text-black">
+                    <div className="flex items-center gap-1 text-xs tabular-nums font-bold text-black">
                       <Clock className="w-3.5 h-3.5 text-live-red" />
                       <span>{ind.durationLabel}</span>
                     </div>
@@ -119,7 +119,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
                     </div>
 
                     {isCompleted && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-black bg-soft-gray px-2 py-0.5 border border-black flex-shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-black text-black bg-soft-gray px-2 py-0.5 border border-black flex-shrink-0">
                         <CheckCircle2 className="w-3 h-3 text-accent" />
                         ĐÃ XONG
                       </span>
@@ -130,7 +130,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
                     {ind.headline}
                   </p>
 
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted-gray mb-5">
+                  <div className="flex items-center gap-1.5 text-xs tabular-nums text-muted-gray mb-5">
                     <Compass className="w-3.5 h-3.5 text-accent flex-shrink-0" />
                     <span>{ind.riasecFocusLabel}</span>
                   </div>
@@ -161,7 +161,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             <h2 className="text-xs font-black uppercase tracking-wider text-black">
               Ngành Bạn Quan Tâm Chưa Có Ở Trên? Bấm Bình Chọn Mở Sớm:
             </h2>
-            <p className="text-[11px] text-muted-gray">
+            <p className="text-xs text-muted-gray">
               Mỗi lượt bấm giúp nhóm ưu tiên xây dựng đúng ngành học sinh cần nhất ở đợt tiếp theo.
             </p>
           </div>
@@ -169,7 +169,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           <button
             type="button"
             onClick={() => setShowStatsDrawer(prev => !prev)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-muted-gray hover:text-black border border-hairline hover:border-black px-2.5 py-1 bg-white"
+            className="inline-flex items-center gap-1.5 text-xs tabular-nums font-bold text-muted-gray hover:text-black border border-hairline hover:border-black px-2.5 py-1 bg-white"
           >
             <BarChart3 className="w-3.5 h-3.5" />
             <span>Thống kê H4 ({totalFakeDoorClicks})</span>
@@ -189,24 +189,24 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-mono font-bold uppercase text-muted-gray">
+                    <span className="text-xs tabular-nums font-bold uppercase text-muted-gray">
                       ĐANG PHÁT TRIỂN
                     </span>
-                    <span className="text-[10px] font-mono font-black text-black">
+                    <span className="text-xs tabular-nums font-black text-black">
                       {item.riasecTag}
                     </span>
                   </div>
                   <div className="text-xs font-black text-black group-hover:text-accent transition-colors">
                     {item.name}
                   </div>
-                  <p className="text-[11px] text-muted-gray leading-snug">
+                  <p className="text-xs text-muted-gray leading-snug">
                     {item.frictionPreview}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-hairline text-[10px] font-black uppercase text-black">
+                <div className="flex items-center justify-between pt-2 border-t border-hairline text-xs font-black uppercase text-black">
                   <span>Bình chọn mở sớm</span>
-                  {clicks > 0 && <span className="font-mono text-accent">+{clicks}</span>}
+                  {clicks > 0 && <span className="tabular-nums text-accent">+{clicks}</span>}
                 </div>
               </button>
             );
@@ -226,7 +226,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               <button
                 type="button"
                 onClick={() => setFakeDoorCounts(resetFakeDoorCounts())}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-live-red hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-live-red hover:underline"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Đặt lại số đếm</span>
@@ -235,8 +235,8 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               {FAKE_DOOR_INDUSTRIES.map(item => (
                 <div key={item.code} className="p-2 bg-soft-gray border border-hairline">
-                  <div className="font-bold text-[11px] text-black truncate">{item.name}</div>
-                  <div className="font-mono font-black text-sm text-black mt-0.5">
+                  <div className="font-bold text-xs text-black truncate">{item.name}</div>
+                  <div className="tabular-nums font-black text-sm text-black mt-0.5">
                     {fakeDoorCounts[item.code] || 0} lượt
                   </div>
                 </div>
@@ -261,7 +261,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-black">
               <div>
-                <span className="text-[10px] font-black uppercase bg-accent text-black px-2 py-0.5 border border-black">
+                <span className="text-xs font-black uppercase bg-accent text-black px-2 py-0.5 border border-black">
                   ĐÃ GHI NHẬN LƯỢT BÌNH CHỌN (H4)
                 </span>
                 <h3 className="text-lg font-black uppercase text-black mt-2">

@@ -105,14 +105,14 @@ export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
                     {idx + 1}. {rule.title}
                   </span>
                   {rule.code && (
-                    <span className="bg-black text-white px-1.5 py-0.5 text-[10px] font-mono font-bold flex-shrink-0">
+                    <span className="bg-black text-white px-1.5 py-0.5 text-xs tabular-nums font-bold flex-shrink-0">
                       {rule.code}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-neutral-800 leading-snug">{rule.detail}</p>
+                <p className="text-sm text-neutral-800 whitespace-pre-line leading-relaxed">{rule.detail}</p>
                 {rule.example && (
-                  <div className="text-[10px] font-mono text-muted-gray">{rule.example}</div>
+                  <div className="text-xs tabular-nums font-semibold text-neutral-800">{rule.example}</div>
                 )}
               </div>
             ))}

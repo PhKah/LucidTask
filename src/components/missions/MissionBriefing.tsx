@@ -29,11 +29,11 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
         {/* Top Meta */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-black">
           <div className="flex items-center gap-2">
-            <span className="bg-accent text-black border border-black px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider">
+            <span className="bg-accent text-black border border-black px-2.5 py-0.5 text-xs font-black uppercase tracking-wider">
               {isLogistics ? 'NHIỆM VỤ 01 • LOGISTICS CHUỖI LẠNH' : 'NHIỆM VỤ 02 • QA & LÀM SẠCH DỮ LIỆU'}
             </span>
           </div>
-          <div className="flex items-center gap-3 text-xs font-mono font-bold text-black">
+          <div className="flex items-center gap-3 text-xs tabular-nums font-bold text-black">
             <span className="inline-flex items-center gap-1 bg-soft-gray border border-black px-2.5 py-1">
               <Clock className="w-3.5 h-3.5 text-live-red" />
               <span>{scenario.durationMinutes} PHÚT</span>
@@ -57,7 +57,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
 
         {/* Context Story */}
         <div className="bg-soft-gray border-l-4 border-black p-4 space-y-2">
-          <div className="text-[11px] font-black uppercase tracking-wider text-live-red flex items-center gap-1.5">
+          <div className="text-xs font-black uppercase tracking-wider text-live-red flex items-center gap-1.5">
             <AlertCircle className="w-3.5 h-3.5" />
             <span>Tình Huống Sự Cố Khẩn Cấp</span>
           </div>
@@ -75,7 +75,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
                 key={idx}
                 className="flex items-start gap-3 p-3 bg-white border border-black text-xs sm:text-sm text-neutral-800"
               >
-                <span className="w-6 h-6 bg-black text-white font-mono font-black text-xs flex items-center justify-center flex-shrink-0">
+                <span className="w-6 h-6 bg-black text-white tabular-nums font-black text-xs flex items-center justify-center flex-shrink-0">
                   0{idx + 1}
                 </span>
                 <span className="leading-relaxed">{obj}</span>
@@ -94,7 +94,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
                 ? 'Không có câu hỏi trắc nghiệm A/B. Toàn bộ số liệu định mức tải trọng, nhiệt độ và giá trị hàng đều nằm sẵn ở Cột Trái. Bảng thống kê Cột Phải chỉ cộng dồn số liệu thô — bạn cần tự đối chiếu giới hạn an toàn trước khi chốt lệnh.'
                 : 'Hoàn toàn KHÔNG yêu cầu biết lập trình hay gõ code. Mọi quy chuẩn dữ liệu (4 dòng) đều ghim sẵn ở Cột Trái và Sơ đồ Luồng Thanh Toán được viết 100% bằng tiếng Việt đời thường.'}
             </p>
-            <div className="pt-1.5 mt-1.5 border-t border-amber-300 text-[11px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="pt-1.5 mt-1.5 border-t border-amber-300 text-xs text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
               {isLogistics ? (
                 <>
                   <span><strong>Giải mã nhanh:</strong></span>
@@ -114,7 +114,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
 
         {/* Start Button */}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-[11px] font-mono text-muted-gray">
+          <span className="text-xs tabular-nums text-muted-gray">
             {isLogistics
               ? 'Chuyến tăng cường tiếp theo: 03:30 sáng mai → 06:00 Hà Nội'
               : 'Mốc khóa bản phát hành Flash-Sale: 20:00 hôm nay'}

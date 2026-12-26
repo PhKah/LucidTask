@@ -15,8 +15,8 @@ const createOptimalAllocation = (): LogisticsAllocationMatrix => ({
     VAN_1: 1,
     VAN_2: 0,
     VAN_3: 0,
-    COLD_STORAGE_HP: 0,
-    NEXT_DAY_PORT: 2,
+    COLD_STORAGE_HP: 2,
+    NEXT_DAY_PORT: 0,
   },
   LOT_B: {
     TRUCK_20FT: 0,
@@ -37,6 +37,25 @@ const createOptimalAllocation = (): LogisticsAllocationMatrix => ({
 });
 
 describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', () => {
+  it('separates spoiled salmon and seafood from late salmon in storage', () => {
+    const allocation = createOptimalAllocation();
+    allocation.LOT_A.COLD_STORAGE_HP = 1;
+    allocation.LOT_A.NEXT_DAY_PORT = 1;
+    allocation.LOT_C.COLD_STORAGE_HP = 8;
+    allocation.LOT_C.NEXT_DAY_PORT = 1;
+    allocation.LOT_C.VAN_1 = 1;
+    allocation.LOT_B.VAN_1 = 3;
+    allocation.LOT_B.NEXT_DAY_PORT = 1;
+    const result = evaluateLogisticsMission({
+      allocation, estimatedDamageMillionVnd: 606, contingencyPlanText: '', aiTriggered: false, aiExplicitlyRejected: false,
+      elapsedSeconds: 120, editCount: 5, panicClicksCount: 0,
+    });
+    expect(result.temperatureViolations).toHaveLength(3);
+    expect(result.slaPenaltyVnd).toBe(36_000_000);
+    expect(result.spoilageDamageVnd).toBe(250_000_000 + 2 * 120_000_000 + 80_000_000);
+    expect(result.totalFinancialDamageVnd).toBe(606_000_000);
+  });
+
   it('computes optimal damage = 72,000,000 VND with 0 overloads, high Conscientiousness & R-E-C top code', () => {
     const alloc = createOptimalAllocation();
     const passive = computeLogisticsPassiveTotals(alloc);
@@ -44,8 +63,8 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(passive.totalAllocatedTons).toBe(42);
     expect(passive.afternoonTons).toBe(30);
     expect(passive.nextDayTons).toBe(12);
-    // 6M truck + 3 * 3.5M vans + 10 * 1.5M cold storage = 31.5M
-    expect(passive.totalOperationalCostVnd).toBe(31_500_000);
+    // 6M truck + 3 * 3.5M vans + 12 * 1.5M cold storage = 34.5M
+    expect(passive.totalOperationalCostVnd).toBe(34_500_000);
 
     const result = evaluateLogisticsMission({
       allocation: alloc,

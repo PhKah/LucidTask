@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Snowflake, Truck, Package, Minus, X } from 'lucide-react';
 import { CargoLotId, ResourceSlotId, TransportResource } from '../../types/mission';
+import { LOGISTICS_COLDCHAIN_SCENARIO, violatesTemperature } from '../../registry/logistics_coldchain/scenario';
 
 interface AssignedLotChip {
   lotId: CargoLotId;
@@ -102,16 +103,15 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
   const overloadAmount =
     resource.maxCapacityTons !== null ? Math.max(0, assignedTons - resource.maxCapacityTons) : 0;
 
-  const hasLotB = assignedLots.some(l => l.lotId === 'LOT_B' && l.tons > 0);
-  const hasLotC = assignedLots.some(l => l.lotId === 'LOT_C' && l.tons > 0);
-
-  // Instant physical temperature violation check
-  const tempViolationLabel =
-    resource.id === 'COLD_STORAGE_HP' && hasLotB
-      ? 'SAI NHIỆT ĐỘ: TRÁI CÂY +4°C BỊ ĐÔNG HỎNG!'
-      : resource.id === 'NEXT_DAY_PORT' && hasLotC
-        ? 'SAI NHIỆT ĐỘ: HÀNG -18°C BỊ RÃ ĐÔNG!'
-        : null;
+  const incompatible = LOGISTICS_COLDCHAIN_SCENARIO.lots.filter(lot =>
+    assignedLots.some(item => item.lotId === lot.id && item.tons > 0) &&
+    violatesTemperature(lot, resource)
+  );
+  const tempViolationLabel = incompatible.length
+    ? 'SAI NHIỆT ĐỘ: ' + incompatible.map(lot =>
+        `${lot.name} cần ${lot.tempRequirementLabel}, hàng sẽ hỏng!`
+      ).join(' ')
+    : null;
 
   const hasViolation = isOverloaded || Boolean(tempViolationLabel);
 
@@ -194,7 +194,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
               )}
               <span>{resource.shortLabel}</span>
             </div>
-            <div className="text-[10px] font-mono text-muted-gray">
+            <div className="text-xs tabular-nums text-muted-gray">
               {resource.departureTime} • {resource.tempRangeLabel}
             </div>
           </div>
@@ -203,7 +203,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
         {/* Capacity Counter */}
         <span
           data-testid={`slot-tonnage-${resource.id}`}
-          className={`font-mono text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
+          className={`tabular-nums text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
             hasViolation
               ? 'bg-live-red text-white border-live-red'
               : assignedTons > 0
@@ -237,7 +237,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
       {hasViolation && (
         <div
           role="alert"
-          className="flex items-center gap-1.5 bg-live-red text-white px-2 py-1 text-[10px] font-black uppercase tracking-wide animate-pulse"
+          className="flex items-center gap-1.5 bg-live-red text-white px-2 py-1 text-xs font-black uppercase tracking-wide animate-pulse"
         >
           <AlertTriangle className="w-3 h-3 flex-shrink-0" />
           <span className="truncate">
@@ -249,7 +249,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
       {/* Assigned Cargo Chips (Click -1 or X to unload) */}
       <div className="min-h-[28px] flex flex-wrap items-center gap-1.5">
         {assignedLots.length === 0 ? (
-          <span className="text-[11px] text-muted-gray">
+          <span className="text-xs text-muted-gray">
             {activeLotId && activeLotHasRemaining
               ? 'Chạm hoặc thả lô hàng vào đây'
               : 'Chưa xếp hàng'}
@@ -259,7 +259,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
             <div
               key={chip.lotId}
               onClick={e => e.stopPropagation()}
-              className="inline-flex items-center bg-soft-gray border border-black text-[11px] font-mono font-bold text-black"
+              className="inline-flex items-center bg-soft-gray border border-black text-xs tabular-nums font-bold text-black"
             >
               <span className="px-1.5 py-0.5">
                 {chip.code}: {chip.tons}t

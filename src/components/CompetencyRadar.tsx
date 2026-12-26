@@ -66,7 +66,7 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
 
         <div className="flex items-center gap-3 flex-wrap">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono font-black border border-black ${aiBadge.cls}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs tabular-nums font-black border border-black ${aiBadge.cls}`}
           >
             <Bot className="w-3.5 h-3.5" />
             <span>{aiBadge.label}</span>
@@ -75,10 +75,10 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
           <div className="bg-night-navy text-white px-4 py-2 rounded-[18px] border border-black flex items-center gap-2.5">
             <Award className="w-5 h-5 text-accent" />
             <div className="text-right">
-              <div className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">
+              <div className="text-xs text-gray-200 uppercase tracking-widest font-bold">
                 ĐIỂM TỔNG HỢP
               </div>
-              <div className="font-mono text-xl font-black text-white leading-tight">
+              <div className="tabular-nums text-xl font-black text-white leading-tight">
                 {composite_score} <span className="text-xs text-accent">/ 100</span>
               </div>
             </div>
@@ -127,9 +127,9 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
                 <Brain className="w-4 h-4 text-accent" />
                 <span className="text-xs font-black uppercase text-black">Tư Duy Phân Tích</span>
               </div>
-              <span className="font-mono text-sm font-black text-black">{logic_score}/100</span>
+              <span className="tabular-nums text-sm font-black text-black">{logic_score}/100</span>
             </div>
-            <p className="text-[11px] text-muted-gray mb-3 leading-normal">
+            <p className="text-xs text-muted-gray mb-3 leading-normal">
               Tối ưu hóa đánh đổi, nhận diện lỗ hổng logic và phản biện đề xuất AI.
             </p>
           </div>
@@ -148,9 +148,9 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
                 <Clock className="w-4 h-4 text-emerald-600" />
                 <span className="text-xs font-black uppercase text-black">Kỷ Luật &amp; Chi Tiết</span>
               </div>
-              <span className="font-mono text-sm font-black text-black">{patience_score}/100</span>
+              <span className="tabular-nums text-sm font-black text-black">{patience_score}/100</span>
             </div>
-            <p className="text-[11px] text-muted-gray mb-3 leading-normal">
+            <p className="text-xs text-muted-gray mb-3 leading-normal">
               Tự kiểm soát tải trọng / nhiệt độ trên bảng thụ động hoặc săn lỗi dữ liệu chính xác.
             </p>
           </div>
@@ -169,9 +169,9 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
                 <ShieldAlert className="w-4 h-4 text-live-red" />
                 <span className="text-xs font-black uppercase text-black">Bản Lĩnh Dưới Áp Lực</span>
               </div>
-              <span className="font-mono text-sm font-black text-black">{resilience_score}/100</span>
+              <span className="tabular-nums text-sm font-black text-black">{resilience_score}/100</span>
             </div>
-            <p className="text-[11px] text-muted-gray mb-3 leading-normal">
+            <p className="text-xs text-muted-gray mb-3 leading-normal">
               Giữ bình tĩnh trước sự khan hiếm nguồn lực và áp lực chốt lệnh giờ G.
             </p>
           </div>
@@ -192,7 +192,7 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
             <span className="text-xs font-black uppercase text-black">
               1. Chỉ Số Big Five (Theo Trọng Số Nhiệm Vụ)
             </span>
-            <span className="text-[10px] font-mono bg-neutral-100 px-2 py-0.5 border border-black font-bold">
+            <span className="text-xs tabular-nums bg-neutral-100 px-2 py-0.5 border border-black font-bold">
               C:{big_five_weights.conscientiousness}% • ES:{big_five_weights.emotional_stability}% • O:{big_five_weights.openness}%
             </span>
           </div>
@@ -217,7 +217,7 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
               <div key={idx} className="space-y-1">
                 <div className="flex justify-between font-semibold">
                   <span>{item.label}</span>
-                  <span className="font-mono font-bold">{item.val}/100</span>
+                  <span className="tabular-nums font-bold">{item.val}/100</span>
                 </div>
                 <div className="h-1.5 w-full bg-gray-200 overflow-hidden">
                   <div className="h-full bg-black" style={{ width: `${item.val}%` }} />
@@ -234,7 +234,7 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
               <Compass className="w-3.5 h-3.5 text-accent" />
               <span>2. Khung Môi Trường Nghề Nghiệp RIASEC</span>
             </span>
-            <span className="text-xs font-mono font-black bg-accent text-black px-2 py-0.5 border border-black whitespace-nowrap flex-shrink-0">
+            <span className="text-xs tabular-nums font-black bg-accent text-black px-2 py-0.5 border border-black whitespace-nowrap flex-shrink-0">
               MÃ HOLLAND: {riasec.top_code}
             </span>
           </div>
@@ -249,8 +249,8 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
               { label: 'Artistic (Nghệ thuật)', val: riasec.artistic },
             ].map((r, idx) => (
               <div key={idx} className="p-2.5 bg-soft-gray border border-hairline">
-                <div className="text-[11px] font-bold text-black">{r.label}</div>
-                <div className="font-mono font-black text-sm text-night-navy">{r.val}%</div>
+                <div className="text-xs font-bold text-black">{r.label}</div>
+                <div className="tabular-nums font-black text-sm text-night-navy">{r.val}%</div>
               </div>
             ))}
           </div>

@@ -25,24 +25,6 @@ const cloneAllocation = (matrix: LogisticsAllocationMatrix): LogisticsAllocation
   LOT_C: { ...matrix.LOT_C },
 });
 
-const LOGISTICS_RULEBOOK: RulebookItem[] = [
-  {
-    code: 'TẢI TRỌNG',
-    title: 'Đội xe chiều nay (15:00) chỉ chở tối đa 30 tấn',
-    detail: 'Xe 20ft tối đa 15 tấn; mỗi Xe Van (3 xe) tối đa 5 tấn. 12 tấn còn lại phải chờ chuyến 03:30 sáng mai (giao lúc 06:00, trễ 12 giờ).',
-  },
-  {
-    code: 'NHIỆT ĐỘ',
-    title: 'Đúng nhiệt độ bảo quản — Cấm đặt nhầm kho',
-    detail: 'Kho lạnh HP cố định -18°C → 0°C (tối đa 15 tấn) hợp cho Thủy sản đông sâu; cấm đưa Trái cây +4°C vào kho âm độ hoặc bỏ Thủy sản -18°C ngoài bãi thường.',
-  },
-  {
-    code: 'ĐÁNH ĐỔI',
-    title: 'Tối thiểu hóa tổng thiệt hại (Phạt trễ vs. Hỏng hàng)',
-    detail: 'So sánh tiền phạt giao trễ 12 giờ với thiệt hại hỏng hàng khi phải giữ lại hàng tươi sống đến sáng mai.',
-  },
-];
-
 const CHUNK_OPTIONS = [
   { value: 5, label: '+5t' },
   { value: 2, label: '+2t' },
@@ -248,7 +230,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <span className="bg-accent text-black font-black px-2 py-0.5 uppercase tracking-wider">
             14:30 BÃO CẢNG HẢI PHÒNG → HÀ NỘI
           </span>
-          <span className="font-mono text-[11px] text-gray-300 hidden md:inline">
+          <span className="tabular-nums text-xs text-gray-300 hidden md:inline">
             <Clock className="w-3.5 h-3.5 inline mr-1 text-accent" />
             {scenario.nextConvoySchedule}
           </span>
@@ -256,10 +238,22 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <RulebookPopover
-            buttonLabel="Sổ tay 3 quy tắc"
+            buttonLabel="Sổ tay nghiệp vụ"
             title="Sổ tay Điều phối Chuỗi Lạnh"
-            contextSummary={scenario.contextStory}
-            rules={LOGISTICS_RULEBOOK}
+            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Kho HP chứa 15 tấn. Chuyến 03:30 giao lúc 06:00 sáng mai, trễ 12 giờ so với mốc 18:00 hôm nay."
+            rules={scenario.lots.map((lot): RulebookItem => ({
+              code: lot.code,
+              title: lot.name,
+              detail: [
+                `Bảo quản ${lot.tempRequirementLabel}. ${lot.shelfLifeLabel}.`,
+                `${lot.deadlineLabel}.`,
+                lot.slaPenaltyPerTonPerHourVnd
+                  ? `Phạt giao trễ ${lot.slaPenaltyPerTonPerHourVnd / 1_000_000} triệu đồng/tấn/giờ.`
+                  : '',
+                lot.spoilageRiskNote,
+              ].filter(Boolean).join('\n'),
+              example: `Thiệt hại khi hỏng hoàn toàn: ${lot.valuePerTonVnd / 1_000_000} triệu đồng/tấn.`,
+            }))}
           />
 
           <button
@@ -305,7 +299,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <button
             type="button"
             onClick={handleTriggerAiCopilot}
-            className="bg-black text-white text-[11px] font-black px-2.5 py-1 hover:bg-neutral-800 flex-shrink-0"
+            className="bg-black text-white text-xs font-black px-2.5 py-1 hover:bg-neutral-800 flex-shrink-0"
           >
             Dùng AI Co-pilot
           </button>
@@ -340,7 +334,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
         {/* LEFT PANEL: 3 Interactive Cargo Lots (Click-to-Select or Drag) */}
         <div className="lg:col-span-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-black">
+            <span className="text-xs font-black uppercase tracking-wider text-black">
               1. Chọn / Kéo Lô Hàng (42 tấn)
             </span>
             <div className="inline-flex items-center gap-1" role="group" aria-label="Khối lượng mỗi lần bấm">
@@ -349,7 +343,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
                   key={opt.value}
                   type="button"
                   onClick={() => setChunkTons(opt.value)}
-                  className={`px-1.5 py-0.5 text-[10px] font-mono font-black border border-black transition-colors ${
+                  className={`px-1.5 py-0.5 text-xs tabular-nums font-black border border-black transition-colors ${
                     chunkTons === opt.value
                       ? 'bg-accent text-black'
                       : 'bg-white text-black hover:bg-soft-gray'
@@ -395,12 +389,12 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <GripVertical className="w-3.5 h-3.5 text-muted-gray flex-shrink-0" />
-                    <span className="text-xs font-black uppercase text-black truncate">
+                    <span className="text-xs font-black uppercase text-black break-words">
                       {lot.code} • {lot.name}
                     </span>
                   </div>
                   <span
-                    className={`font-mono text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
+                    className={`tabular-nums text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
                       remaining === 0
                         ? 'bg-black text-white border-black'
                         : isSelected
@@ -412,11 +406,8 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
                   </span>
                 </div>
 
-                <div className="text-[11px] font-bold text-black">
+                <div className="text-xs font-bold text-black">
                   Nhiệt độ: {lot.tempRequirementLabel}
-                </div>
-                <div className="text-[11px] text-neutral-700 leading-snug">
-                  {lot.spoilageRiskNote}
                 </div>
               </div>
             );
@@ -426,10 +417,10 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
         {/* RIGHT PANEL (FOCAL POINT): 2x3 Flat 2D SVG Fleet & Storage Grid */}
         <div className="lg:col-span-8 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-black">
+            <span className="text-xs font-black uppercase tracking-wider text-black">
               2. Chạm Hoặc Thả Hàng Vào Xe (15:00) &amp; Kho Qua Đêm (03:30)
             </span>
-            <span className="text-[11px] font-mono font-black text-black">
+            <span className="text-xs tabular-nums font-black text-black">
               Đã xếp: {totals.totalAllocatedTons} / 42 tấn
             </span>
           </div>
@@ -477,9 +468,9 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               placeholder="Số triệu"
               value={estimatedDamageInput}
               onChange={e => setEstimatedDamageInput(e.target.value)}
-              className="w-full px-2 py-1.5 font-mono text-xs font-bold focus:outline-none focus:bg-soft-gray"
+              className="w-full px-2 py-1.5 tabular-nums text-xs font-bold focus:outline-none focus:bg-soft-gray"
             />
-            <span className="px-1.5 py-1.5 bg-soft-gray border-l border-black text-[10px] font-mono font-bold text-muted-gray">
+            <span className="px-1.5 py-1.5 bg-soft-gray border-l border-black text-xs tabular-nums font-bold text-muted-gray">
               tr
             </span>
           </div>

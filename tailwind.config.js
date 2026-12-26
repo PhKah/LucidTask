@@ -1,3 +1,5 @@
+const siteFont = ['"Be Vietnam Pro"', 'sans-serif'];
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -16,8 +18,11 @@ export default {
         canvas: '#ffffff',
       },
       fontFamily: {
-        sans: ['Roboto', 'sans-serif'],
-        roboto: ['Roboto', 'sans-serif'],
+        sans: siteFont,
+      },
+      fontSize: {
+        xs: ['0.8125rem', '1.125rem'],
+        sm: ['0.9375rem', '1.375rem'],
       },
       borderRadius: {
         pill: '18px',

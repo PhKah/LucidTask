@@ -115,11 +115,11 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
               {/* Top Meta Header */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-xs font-mono font-black text-gray-500 uppercase tracking-widest">
+                  <span className="text-xs tabular-nums font-black text-muted-gray uppercase tracking-widest">
                     THẺ {labelCode}
                   </span>
 
-                  <div className="flex items-center gap-1 bg-accent/10 border border-accent/30 text-black px-2 py-0.5 rounded font-mono text-xs font-black">
+                  <div className="flex items-center gap-1 bg-accent/10 border border-accent/30 text-black px-2 py-0.5 rounded tabular-nums text-xs font-black">
                     <Sparkles className="w-3 h-3 text-accent" />
                     <span>{match_percentage}% TƯƠNG THÍCH</span>
                   </div>
@@ -135,8 +135,8 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
                       </h3>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${getInstitutionTypeBadge(program.revealed_profile.institution_type).className}`}>
+                    <div className="flex items-center gap-2 flex-wrap text-xs">
+                      <span className={`px-2 py-0.5 rounded text-xs font-bold ${getInstitutionTypeBadge(program.revealed_profile.institution_type).className}`}>
                         {getInstitutionTypeBadge(program.revealed_profile.institution_type).label}
                       </span>
                       <span className="text-muted-gray">
@@ -149,7 +149,7 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
                     <h3 className="font-black text-sm text-black uppercase leading-snug mb-1">
                       {program.anonymous_profile.code_name}
                     </h3>
-                    <p className="text-[11px] text-muted-gray italic">
+                    <p className="text-xs text-muted-gray italic">
                       {program.anonymous_profile.focus_headline}
                     </p>
                   </div>
@@ -157,7 +157,7 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
 
                 {/* Core Curriculum Pillars (Always visible) */}
                 <div className="space-y-2 mb-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-black block">
+                  <span className="text-xs font-bold uppercase tracking-wider text-black block">
                     3 Trụ Cột Đào Tạo Cốt Lõi:
                   </span>
                   <ul className="space-y-1.5 text-xs text-gray-700">
@@ -172,10 +172,10 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
 
                 {/* Practical Capstone Project */}
                 <div className="bg-soft-gray p-3 border border-hairline mb-4 rounded-none text-xs">
-                  <span className="font-bold text-black uppercase text-[10px] block mb-1">
+                  <span className="font-bold text-black uppercase text-xs block mb-1">
                     Đồ Án Tốt Nghiệp Tiêu Biểu:
                   </span>
-                  <p className="text-[11px] text-muted-gray leading-normal">
+                  <p className="text-xs text-muted-gray leading-normal">
                     {program.anonymous_profile.practical_project_example}
                   </p>
                 </div>
@@ -185,19 +185,19 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
                   <div className="space-y-2 mb-4 pt-3 border-t border-hairline animate-fadeIn text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-gray">Học Phí Ước Tính:</span>
-                      <span className="font-mono font-bold text-black">
+                      <span className="tabular-nums font-bold text-black">
                         {formatVND(program.revealed_profile.annual_tuition_vnd)} đ / năm
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between">
                       <span className="text-muted-gray">Việc Làm Đúng Ngành (1 Năm):</span>
-                      <span className="font-mono font-bold text-emerald-700">
+                      <span className="tabular-nums font-bold text-emerald-700">
                         {program.revealed_profile.employment_rate_within_1yr}%
                       </span>
                     </div>
 
-                    <div className="text-[11px] text-gray-600 bg-amber-50 p-2 rounded border border-amber-200">
+                    <div className="text-xs text-gray-600 bg-amber-50 p-2 rounded border border-amber-200">
                       <span className="font-bold">Xét tuyển: </span>
                       {program.revealed_profile.admissions_benchmark_note}
                     </div>
@@ -208,8 +208,8 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
               {/* Bottom Card Action */}
               <div className="pt-4 border-t border-hairline">
                 <div className="flex items-center justify-between text-xs mb-3">
-                  <span className="text-muted-gray text-[11px]">Lương khởi điểm:</span>
-                  <span className="font-mono font-bold text-black">
+                  <span className="text-muted-gray text-xs">Lương khởi điểm:</span>
+                  <span className="tabular-nums font-bold text-black">
                     {program.anonymous_profile.estimated_grad_salary_vnd.min / 1000000} - {program.anonymous_profile.estimated_grad_salary_vnd.max / 1000000} triệu/tháng
                   </span>
                 </div>

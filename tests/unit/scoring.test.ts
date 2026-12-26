@@ -6,7 +6,7 @@ describe('ScoringEngine Unified Profile Builder Suite (v2.0)', () => {
   it('builds Logistics CompetencyProfile with 50/35/15 Big Five weights and 60% -> 100% confidence scaling', () => {
     const logEval = evaluateLogisticsMission({
       allocation: {
-        LOT_A: { TRUCK_20FT: 15, VAN_1: 1, VAN_2: 0, VAN_3: 0, COLD_STORAGE_HP: 0, NEXT_DAY_PORT: 2 },
+        LOT_A: { TRUCK_20FT: 15, VAN_1: 1, VAN_2: 0, VAN_3: 0, COLD_STORAGE_HP: 2, NEXT_DAY_PORT: 0 },
         LOT_B: { TRUCK_20FT: 0, VAN_1: 4, VAN_2: 5, VAN_3: 5, COLD_STORAGE_HP: 0, NEXT_DAY_PORT: 0 },
         LOT_C: { TRUCK_20FT: 0, VAN_1: 0, VAN_2: 0, VAN_3: 0, COLD_STORAGE_HP: 10, NEXT_DAY_PORT: 0 },
       },

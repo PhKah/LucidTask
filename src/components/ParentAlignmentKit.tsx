@@ -119,17 +119,17 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-6 bg-accent inline-block flex-shrink-0" />
-              <span className="text-xs font-black uppercase tracking-widest text-muted-gray font-mono">
+              <span className="text-xs font-black uppercase tracking-widest text-muted-gray tabular-nums">
                 LUCIDTASK EMPIRICAL CAREER REPORT • {marketIntelligence.industry_name.toUpperCase()}
               </span>
             </div>
-            <div className="text-xs font-mono text-muted-gray">
+            <div className="text-xs tabular-nums text-muted-gray">
               MÃ HOLLAND: <strong className="text-black">{profile.riasec.top_code}</strong> | NGÀY:{' '}
               {new Date().toLocaleDateString('vi-VN')}
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-night-navy font-roboto">
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-night-navy font-sans">
             Báo Cáo Đồng Thuận Định Hướng Nghề Nghiệp
           </h1>
           <p className="text-xs text-muted-gray mt-1">
@@ -147,7 +147,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 <h2 className="text-sm font-black uppercase tracking-wider text-black">
                   CỘT 1: NĂNG LỰC THỰC CHỨNG CON
                 </h2>
-                <p className="text-[11px] text-muted-gray">
+                <p className="text-xs text-muted-gray">
                   {profile.mission_title} • Big Five &amp; RIASEC
                 </p>
               </div>
@@ -157,7 +157,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
             <div className="space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-black flex justify-between">
                 <span>1. Chỉ Số Big Five &amp; Năng Lực Cốt Lõi</span>
-                <span className="font-mono text-muted-gray">
+                <span className="tabular-nums text-muted-gray">
                   Tổng hợp: <strong className="text-black">{profile.composite_score}/100</strong>
                 </span>
               </div>
@@ -182,7 +182,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs font-semibold">
                     <span>{row.label}:</span>
-                    <span className="font-mono">{row.score}/100</span>
+                    <span className="tabular-nums">{row.score}/100</span>
                   </div>
                   <div className="h-2 w-full bg-neutral-100 rounded-full overflow-hidden">
                     <div className={`h-full ${row.barColor}`} style={{ width: `${row.score}%` }} />
@@ -225,7 +225,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 {profile.qualitative_insights.map((insight, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 bg-neutral-50 border border-hairline text-[11px] leading-relaxed text-neutral-800"
+                    className="p-2.5 bg-neutral-50 border border-hairline text-xs leading-relaxed text-neutral-800"
                   >
                     • {insight}
                   </div>
@@ -242,7 +242,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 <h2 className="text-sm font-black uppercase tracking-wider text-black">
                   CỘT 2: THỊ TRƯỜNG &amp; CHI PHÍ RỦI RO
                 </h2>
-                <p className="text-[11px] text-muted-gray">
+                <p className="text-xs text-muted-gray">
                   Nguồn: {marketIntelligence.data_sources[0]}
                 </p>
               </div>
@@ -256,31 +256,31 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-3 bg-neutral-50 border border-hairline">
-                  <div className="text-muted-gray text-[10px] uppercase font-bold">
+                  <div className="text-muted-gray text-xs uppercase font-bold">
                     Mới ra trường (0 - 2 năm)
                   </div>
-                  <div className="font-bold text-black font-mono text-sm mt-0.5">
+                  <div className="font-bold text-black tabular-nums text-sm mt-0.5">
                     {formatMillionRange(
                       marketIntelligence.market_metrics.salary_range_0_to_2_years_vnd.min,
                       marketIntelligence.market_metrics.salary_range_0_to_2_years_vnd.max
                     )}
                   </div>
-                  <div className="text-[10px] text-muted-gray">VNĐ / tháng</div>
+                  <div className="text-xs text-muted-gray">VNĐ / tháng</div>
                 </div>
                 <div className="p-3 bg-neutral-50 border border-hairline">
-                  <div className="text-muted-gray text-[10px] uppercase font-bold">
+                  <div className="text-muted-gray text-xs uppercase font-bold">
                     Cứng tay nghề (3 - 5 năm)
                   </div>
-                  <div className="font-bold text-black font-mono text-sm mt-0.5">
+                  <div className="font-bold text-black tabular-nums text-sm mt-0.5">
                     {formatMillionRange(
                       marketIntelligence.market_metrics.salary_range_3_to_5_years_vnd.min,
                       marketIntelligence.market_metrics.salary_range_3_to_5_years_vnd.max
                     )}
                   </div>
-                  <div className="text-[10px] text-muted-gray">VNĐ / tháng</div>
+                  <div className="text-xs text-muted-gray">VNĐ / tháng</div>
                 </div>
               </div>
-              <div className="text-[11px] text-muted-gray flex items-start gap-1">
+              <div className="text-xs text-muted-gray flex items-start gap-1">
                 <TrendingUp className="w-3 h-3 text-emerald-600 flex-shrink-0 mt-0.5" />
                 <span>
                   Tăng trưởng tới 2030:{' '}
@@ -296,7 +296,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                   <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
                   <span>2. Rủi Ro Thay Thế Bởi AI</span>
                 </span>
-                <span className="px-2 py-0.5 bg-neutral-200 text-neutral-800 text-[10px] font-bold rounded">
+                <span className="px-2 py-0.5 bg-neutral-200 text-neutral-800 text-xs font-bold rounded">
                   MỨC {marketIntelligence.market_metrics.automation_ai_risk_level}
                 </span>
               </div>
@@ -312,12 +312,12 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 <span>3. Bảng Chi Phí Rủi Ro Chọn Sai Ngành</span>
               </div>
               <div className="p-3 bg-red-50/50 border border-red-200 space-y-2 text-xs">
-                <div className="text-[11px] text-neutral-700">
+                <div className="text-xs text-neutral-700">
                   Tỷ lệ sinh viên bỏ học / chuyển ngành do ngộ nhận:{' '}
                   <strong>{marketIntelligence.academic_risk_stats.industry_dropout_or_shift_rate}%</strong> (
                   {marketIntelligence.academic_risk_stats.root_cause_breakdown.gap_between_expectation_and_reality}% do lệch giữa kỳ vọng và thực tế công việc).
                 </div>
-                <div className="space-y-1.5 border-t border-red-200 pt-2 font-mono text-[11px]">
+                <div className="space-y-1.5 border-t border-red-200 pt-2 tabular-nums text-xs">
                   <div className="flex justify-between">
                     <span className="text-neutral-600">• Học phí lãng phí:</span>
                     <span className="font-bold">
@@ -339,7 +339,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
                 </div>
                 <div className="border-t-2 border-red-300 pt-2 flex items-center justify-between text-live-red font-black text-xs sm:text-sm">
                   <span>TỔNG LÃNG PHÍ TIỀM ẨN:</span>
-                  <span className="font-mono">
+                  <span className="tabular-nums">
                     ~{Math.round(marketIntelligence.academic_risk_stats.estimated_wasted_cost_1year_vnd / 1_000_000)} TRIỆU VNĐ
                   </span>
                 </div>
@@ -356,7 +356,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
               <h3 className="text-sm sm:text-base font-black uppercase tracking-wider text-black">
                 VÙNG ĐỒNG THUẬN GIA ĐÌNH (ALIGNMENT ZONE)
               </h3>
-              <span className="text-xs font-mono font-bold text-accent bg-black px-2.5 py-0.5 rounded self-start sm:self-auto">
+              <span className="text-xs tabular-nums font-bold text-accent bg-black px-2.5 py-0.5 rounded self-start sm:self-auto">
                 ĐỘ PHÙ HỢP: {matchPercent}%
               </span>
             </div>
@@ -380,7 +380,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
 
             <div className="space-y-2 text-xs sm:text-sm">
               <div className="p-3 bg-white border border-hairline flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
                   1
                 </span>
                 <p className="text-neutral-800 leading-relaxed pt-0.5">
@@ -389,7 +389,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
               </div>
 
               <div className="p-3 bg-white border border-hairline flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
                   2
                 </span>
                 <p className="text-neutral-800 leading-relaxed pt-0.5">
@@ -398,7 +398,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
               </div>
 
               <div className="p-3 bg-white border border-hairline flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+                <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
                   3
                 </span>
                 <p className="text-neutral-800 leading-relaxed pt-0.5">
@@ -409,9 +409,9 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
           </div>
         </div>
 
-        <div className="text-[11px] text-muted-gray border-t border-hairline pt-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+        <div className="text-xs text-muted-gray border-t border-hairline pt-4 flex flex-col sm:flex-row justify-between items-center gap-2">
           <span>Hệ thống LucidTask v2.0 — Xác nhận độ tin cậy thực chứng qua Telemetry Bus.</span>
-          <span className="font-mono">Chuẩn IEEE 830 &amp; IEEE 1016</span>
+          <span className="tabular-nums">Chuẩn IEEE 830 &amp; IEEE 1016</span>
         </div>
       </div>
 

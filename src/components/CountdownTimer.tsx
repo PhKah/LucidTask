@@ -76,12 +76,12 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
         <Clock className="w-4 h-4 text-muted-gray" />
       )}
 
-      <span className="font-mono text-sm tracking-wider">
+      <span className="tabular-nums text-sm tracking-wider">
         {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
       </span>
 
       {isStressState && (
-        <span className="badge-live-red text-[10px] py-0 px-1.5 ml-1">
+        <span className="badge-live-red text-xs py-0 px-1.5 ml-1">
           GIỜ G
         </span>
       )}

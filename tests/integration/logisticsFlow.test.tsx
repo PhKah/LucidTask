@@ -14,7 +14,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
 
     // 2. Verify Rulebook is secondary behind Popover (Tier 1 Law #2)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i }));
     expect(screen.getByRole('dialog', { name: /Sổ tay Điều phối Chuỗi Lạnh/i })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -38,7 +38,17 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
     expect(screen.getByTestId('slot-tonnage-COLD_STORAGE_HP')).toHaveTextContent('10/15t');
 
-    // LOT_A (18t): 15t on TRUCK_20FT (+5t x 3), 1t on VAN_1, 2t on NEXT_DAY_PORT
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i }));
+    const handbook = screen.getByRole('dialog');
+    for (const amount of [250, 80, 120]) {
+      expect(handbook).toHaveTextContent(`${amount} triệu đồng/tấn`);
+    }
+    expect(handbook).toHaveTextContent('3 triệu đồng/tấn/giờ');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng sổ tay' }));
+    expect(screen.getByTestId('slot-tonnage-COLD_STORAGE_HP')).toHaveTextContent('10/15t');
+    expect(screen.getByTestId('cargo-lot-LOT_A')).not.toHaveTextContent('triệu');
+
+    // LOT_A (18t): 15t on TRUCK_20FT (+5t x 3), 1t on VAN_1, 2t in COLD_STORAGE_HP
     fireEvent.click(screen.getByTestId('cargo-lot-LOT_A'));
     fireEvent.click(screen.getByRole('button', { name: '+5t' }));
     fireEvent.click(screen.getByTestId('truck-slot-TRUCK_20FT'));
@@ -50,7 +60,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
 
     fireEvent.click(screen.getByRole('button', { name: '+2t' }));
-    fireEvent.click(screen.getByTestId('truck-slot-NEXT_DAY_PORT'));
+    fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
 
     // LOT_B (14t): 4t on VAN_1 (+2t x 2), 5t on VAN_2, 5t on VAN_3
     fireEvent.click(screen.getByTestId('cargo-lot-LOT_B'));
@@ -124,7 +134,18 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
 
-    // Place LOT_B (Fruit +4°C) into COLD_STORAGE_HP (-18°C) -> instant temp violation alert
+    for (const [lot, slot, temperature] of [
+      ['LOT_A', 'NEXT_DAY_PORT', '0°C đến +4°C'],
+      ['LOT_C', 'VAN_1', '-18°C trở xuống'],
+    ]) {
+      fireEvent.click(screen.getByTestId(`cargo-lot-${lot}`));
+      fireEvent.click(screen.getByRole('button', { name: '+1t' }));
+      fireEvent.click(screen.getByTestId(`truck-slot-${slot}`));
+      expect(screen.getByRole('alert')).toHaveTextContent(temperature);
+      fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
+    }
+
+    // Place LOT_B (Fruit +2°C to +8°C) into COLD_STORAGE_HP (-18°C) -> instant temp violation alert
     fireEvent.click(screen.getByTestId('cargo-lot-LOT_B'));
     fireEvent.click(screen.getByRole('button', { name: '+2t' }));
     fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));

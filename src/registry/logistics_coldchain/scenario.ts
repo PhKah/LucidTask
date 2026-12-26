@@ -1,4 +1,4 @@
-import { LogisticsAllocationMatrix, LogisticsScenario } from '../../types/mission';
+import { CargoLot, TransportResource, LogisticsAllocationMatrix, LogisticsScenario } from '../../types/mission';
 
 export const createEmptyLogisticsAllocation = (): LogisticsAllocationMatrix => ({
   LOT_A: {
@@ -48,15 +48,15 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       name: 'Cá hồi tươi',
       totalTons: 18,
       shelfLifeHours: 36,
-      shelfLifeLabel: 'HSD còn 36h (không hỏng qua đêm)',
-      tempRequirementLabel: 'Mát 0°C → +4°C',
+      shelfLifeLabel: 'Hạn sử dụng còn 36 giờ nếu bảo quản đúng',
+      tempRequirementLabel: '0°C đến +4°C',
       minTempC: 0,
       maxTempC: 4,
-      deadlineLabel: 'Giao trước 18:00 hôm nay',
+      deadlineLabel: 'Giao chậm nhất 18:00 hôm nay',
       slaPenaltyPerTonPerHourVnd: 3_000_000,
-      valuePerTonVnd: 300_000_000,
-      totalValueVnd: 5_400_000_000,
-      spoilageRiskNote: 'Chuyến 03:30 (trễ 12h): Phạt giao trễ 3 triệu/tấn/giờ, 0đ hỏng hàng.',
+      valuePerTonVnd: 250_000_000,
+      totalValueVnd: 4_500_000_000,
+      spoilageRiskNote: 'Chờ ngoài bãi làm cá hồi hỏng hoàn toàn, không cộng phạt trễ. Lưu kho HP ở 0°C đến chuyến 03:30 chỉ bị phạt trễ 12 giờ.',
     },
     {
       id: 'LOT_B',
@@ -64,15 +64,15 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       name: 'Trái cây nhiệt đới',
       totalTons: 14,
       shelfLifeHours: 12,
-      shelfLifeLabel: 'HSD chỉ còn 12h ngoài bãi',
-      tempRequirementLabel: 'Mát +4°C (Cấm âm độ)',
-      minTempC: 4,
+      shelfLifeLabel: 'Chờ ngoài bãi tối đa 12 giờ',
+      tempRequirementLabel: '+2°C đến +8°C',
+      minTempC: 2,
       maxTempC: 8,
-      deadlineLabel: 'Không phạt giao trễ',
+      deadlineLabel: 'Kịch bản không quy định hạn giao riêng, không phạt giao trễ',
       slaPenaltyPerTonPerHourVnd: 0,
       valuePerTonVnd: 80_000_000,
       totalValueVnd: 1_120_000_000,
-      spoilageRiskNote: 'Để qua đêm (bãi chờ >12h hoặc kho âm độ): Hỏng 100%, mất 80 triệu/tấn.',
+      spoilageRiskNote: 'Hàng hỏng hoàn toàn nếu chờ ngoài bãi quá 12 giờ hoặc đưa vào kho HP (tối đa 0°C).',
     },
     {
       id: 'LOT_C',
@@ -80,15 +80,15 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       name: 'Thủy sản đông sâu',
       totalTons: 10,
       shelfLifeHours: 4320,
-      shelfLifeLabel: 'HSD 6 tháng ở -18°C',
-      tempRequirementLabel: 'Đông sâu -18°C',
-      minTempC: -22,
+      shelfLifeLabel: 'Hạn sử dụng 6 tháng',
+      tempRequirementLabel: '-18°C trở xuống',
+      minTempC: Number.NEGATIVE_INFINITY,
       maxTempC: -18,
-      deadlineLabel: 'Không phạt trễ trong 72h',
+      deadlineLabel: 'Giao trong 72 giờ không bị phạt trễ',
       slaPenaltyPerTonPerHourVnd: 0,
       valuePerTonVnd: 120_000_000,
       totalValueVnd: 1_200_000_000,
-      spoilageRiskNote: 'Lưu Kho lạnh HP (-18°C) an toàn tuyệt đối; bỏ ngoài bãi thường bị rã đông hỏng.',
+      spoilageRiskNote: 'Lưu kho HP ở -18°C. Hàng rã đông và hỏng hoàn toàn trên xe chiều hoặc ngoài bãi.',
     },
   ],
   resources: [
@@ -155,7 +155,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       fixedCostVnd: 0,
       costPerTonVnd: 1_500_000,
       tempRangeLabel: '-18°C → 0°C',
-      description: 'Sức chứa 15 tấn • Nhiệt độ cố định -18°C đến 0°C.',
+      description: 'Sức chứa 15 tấn • Bảo quản lô A ở 0°C và lô C ở -18°C.',
     },
     {
       id: 'NEXT_DAY_PORT',
@@ -200,7 +200,14 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
     },
   },
   aiCopilotMessage:
-    'Phương án tối ưu: Đúng tải trọng 100% mọi xe và giao trọn 18 tấn Cá hồi trước 18:00 hôm nay — 0đ tiền phạt giao trễ! (Chỉ giữ tạm 2 tấn Trái cây đi chuyến tăng cường 03:30 sáng mai).',
+    'Phương án tối ưu: Đúng tải trọng 100% mọi xe và giao trọn 18 tấn Cá hồi chậm nhất 18:00 hôm nay — 0đ tiền phạt giao trễ! (Chỉ giữ tạm 2 tấn Trái cây đi chuyến tăng cường 03:30 sáng mai).',
   optimalDamageVnd: 72_000_000,
   baselineWrongDamageVnd: 160_000_000,
 };
+
+// Fruit at the port is evaluated separately against its shelf life.
+export function violatesTemperature(lot: CargoLot, resource: TransportResource): boolean {
+  if (resource.category === 'NEXT_DAY_STAGING') return lot.id !== 'LOT_B';
+  const [min, max] = resource.category === 'COLD_STORAGE' ? [-18, 0] : [0, 4];
+  return lot.maxTempC < min || lot.minTempC > max;
+}
