@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Home } from 'lucide-react';
 
 interface AppShellProps {
   industryName?: string;
@@ -24,6 +24,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-3.5 h-3.5 bg-accent flex-shrink-0" />
           <button
+            title={onResetSession ? 'Về trang chủ' : undefined}
             onClick={onResetSession}
             className="font-black text-base sm:text-lg tracking-wider uppercase font-sans text-left hover:opacity-90 flex items-center gap-2 flex-shrink-0"
           >
@@ -47,8 +48,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               className="inline-flex items-center gap-1.5 text-gray-200 hover:text-white transition-colors px-2.5 py-1 border border-gray-700 hover:border-white"
               title="Quay về màn hình chọn nhiệm vụ"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline font-bold">Đổi nhiệm vụ</span>
+              <Home className="w-3.5 h-3.5" />
+              <span className="font-bold">Về trang chủ</span>
             </button>
           )}
         </div>

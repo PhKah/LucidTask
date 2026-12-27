@@ -9,6 +9,7 @@ export interface RulebookItem {
 }
 
 interface RulebookPopoverProps {
+  centered?: boolean;
   buttonLabel?: string;
   title: string;
   contextSummary?: string;
@@ -20,6 +21,7 @@ interface RulebookPopoverProps {
  * Keeps rules & context out of the primary workspace viewport until needed.
  */
 export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
+  centered = false,
   buttonLabel = 'Sổ tay 3 quy tắc',
   title,
   contextSummary,
@@ -72,9 +74,9 @@ export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
         <div
           role="dialog"
           aria-label={title}
-          className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[440px] max-h-[75vh] overflow-y-auto bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3"
+          className={`fixed inset-x-3 top-20 z-50 ${centered ? 'sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2' : 'sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2'} sm:w-[440px] max-h-[75vh] overflow-y-auto bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3`}
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-black">
+          <div className={`${centered ? 'sticky -top-4 bg-white pt-2' : ''} flex items-center justify-between gap-2 pb-2 border-b-2 border-black`}>
             <div className="flex items-center gap-2">
               <span className="w-2 h-4 bg-accent inline-block flex-shrink-0" />
               <span className="text-xs font-black uppercase tracking-wider text-black">

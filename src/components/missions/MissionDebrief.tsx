@@ -18,6 +18,7 @@ import {
   QaEvaluationResult,
 } from '../../types/mission';
 import { WorkEnduranceFeeling } from '../../types/telemetry';
+import { logisticsLesson } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
 
 interface MissionDebriefProps {
@@ -123,6 +124,36 @@ const renderAiVerdictBanner = (evaluation: MissionEvaluationResult) => {
   );
 };
 
+function LogisticsLesson({ ev }: { ev: LogisticsEvaluationResult }) {
+  const { capacity, waiting, salmonYardDamage, frozen, fruitTons, salmonTons } = logisticsLesson();
+  const total = ev.performance.totalTons;
+  return (
+    <div className="border-2 border-black p-4 text-sm space-y-3">
+      <details>
+        <summary className="cursor-pointer font-black">Vì sao đây là phương án tối ưu?</summary>
+        <ol className="mt-3 space-y-2 list-decimal pl-5">
+          <li>Đội xe chiều chỉ chở được {capacity} trong {total} tấn. Ít nhất {total - capacity} tấn phải chờ chuyến sau.</li>
+          <li>{frozen.totalTons} tấn thủy sản cần {frozen.tempRequirementLabel}. Xe chiều không đủ lạnh, nên đưa cả lô vào kho HP.</li>
+          <li>Còn {waiting} tấn cần chọn cách xử lý. So sánh thiệt hại, chưa gồm chi phí vận hành.
+            <ul className="list-disc pl-4">
+              <li>Cá hồi trong kho còn tốt, phạt trễ {formatVnd(ev.optimalDamageVnd)}.</li>
+              <li>Trái cây ngoài bãi quá hạn, mất {formatVnd(ev.baselineWrongDamageVnd)}.</li>
+              <li>Cá hồi ngoài bãi hỏng, mất {formatVnd(salmonYardDamage)}.</li>
+            </ul>
+          </li>
+          <li>Phạt trễ thấp hơn giá trị hàng hỏng. Chở {salmonTons} tấn cá hồi và {fruitTons} tấn trái cây.
+            Lưu kho {waiting} tấn cá hồi cùng {frozen.totalTons} tấn thủy sản, không để hàng ngoài bãi.
+            Thiệt hại {formatVnd(ev.optimalDamageVnd)}, vận hành {formatVnd(ev.optimalOperatingCostVnd)}, tổng chi phí {formatVnd(ev.performance.optimalCostVnd)}.</li>
+        </ol>
+      </details>
+      <div className="border-t border-hairline pt-3">
+        <h3 className="font-bold">Bài học từ công việc điều phối Logistics</h3>
+        <p>Hãy đối chiếu sức chứa, nhiệt độ, hạn giao và chi phí trước khi chọn phương án. Có lúc giao trễ nhưng giữ hàng nguyên vẹn sẽ ít thiệt hại hơn.</p>
+      </div>
+    </div>
+  );
+}
+
 const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev }) => (
   <div className="space-y-5">
     <div className="border-2 border-black p-4 space-y-2 text-sm">
@@ -171,7 +202,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
               Dự toán thiệt hại (chưa gồm vận hành):{' '}
               <span className="tabular-nums">{ev.estimatedDamageMillionVnd} triệu VNĐ</span>
               {ev.estimateDifferenceVnd === 0
-                ? ' (Khớp chuẩn!)'
+                ? ev.performance.score === null ? ' (bằng số tạm tính)' : ' (Khớp chuẩn!)'
                 : ` (${ev.estimateDifferenceVnd > 0 ? 'Cao' : 'Thấp'} hơn thực tế ${formatVnd(Math.abs(ev.estimateDifferenceVnd))})`}
             </span>
           ) : (
@@ -411,6 +442,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
   onRetryMission,
 }) => {
   const isLogistics = evaluation.missionId === 'IND_LOG_COLDCHAIN';
+  const invalid = isLogistics && evaluation.performance.score === null;
   const [selectedEndurance, setSelectedEndurance] = useState<WorkEnduranceFeeling | null>(null);
 
   // Fire subtle confetti celebration once on optimal outcome (safe under JSDOM)
@@ -522,10 +554,19 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
 
       {/* BEAT 2 (.stagger-2): AI Trap Audit + Mission-Specific Audit Details */}
       <div className="space-y-5 stagger-2">
+        {invalid && (
+          <p role="alert" className="border-l-4 border-live-red bg-red-50 p-3 text-sm">
+            Phương án chưa hợp lệ. Lần nộp này chưa được công nhận hoàn thành và không cập nhật hồ sơ hướng nghiệp.
+            Hãy kiểm tra số tấn từng lô, tải trọng xe và sức chứa kho rồi thử lại.
+          </p>
+        )}
         {renderAiVerdictBanner(evaluation)}
 
         {isLogistics ? (
-          <LogisticsAuditDetails ev={evaluation} />
+          <>
+            <LogisticsAuditDetails ev={evaluation} />
+            <LogisticsLesson ev={evaluation} />
+          </>
         ) : (
           <QaAuditDetails ev={evaluation} />
         )}
@@ -568,6 +609,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
 
         {/* 8-Hour/Day Labor Endurance Reflection (Replaces behavioral "đọc vị") */}
         <div
+          hidden={invalid}
           data-testid="labor-reflection-card"
           className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 sm:p-5 space-y-3"
         >
@@ -637,13 +679,13 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
             <span>THỬ LẠI NHIỆM VỤ NÀY</span>
           </button>
 
-          <button
+          {!invalid && <button
             onClick={onProceedToMatching}
             className="btn-pill-dark text-sm py-3.5 px-8 bg-black text-white hover:bg-neutral-800 group"
           >
             <span>XEM HỒ SƠ BIG FIVE / RIASEC &amp; GHÉP NỐI TRƯỜNG ẨN DANH</span>
             <ArrowRight className="w-4 h-4 ml-2 text-accent group-hover:translate-x-1 transition-transform" />
-          </button>
+          </button>}
         </div>
       </div>
     </div>

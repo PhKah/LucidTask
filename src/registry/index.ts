@@ -31,7 +31,7 @@ export const registry: Record<MissionId, MissionIndustryModule> = {
     durationLabel: '10–15 phút',
     riasecFocusLabel: 'Realistic (45%) • Enterprising (30%) • Conventional (25%)',
     keyHighlights: [
-      'Bảng điều phối 3 cột thực chiến với Bảng thống kê thụ động (tự kiểm soát tải trọng 15t / 5t)',
+      'Phân bổ hàng lên xe, vào kho hoặc bãi chờ và kiểm tra cảnh báo',
       'Bài toán đánh đổi thiệt hại tài chính (giữa tiền phạt trễ SLA và nguy cơ hỏng hàng qua đêm)',
       'Cạm bẫy AI Co-pilot & Bản giải trình gửi Giám đốc Vận hành',
     ],

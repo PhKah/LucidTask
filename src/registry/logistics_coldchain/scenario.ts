@@ -44,7 +44,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
   durationMinutes: 10,
   currentClock: '14:30 Hôm nay',
   stagingHours: 13,
-  nextConvoySchedule: '03:30 Sáng mai → Hà Nội 06:00 (Trễ 12 giờ)',
+  nextConvoySchedule: '03:30 Sáng mai → Hà Nội 06:00 (lô A trễ 12 giờ)',
   contextStory:
     '14:30 chiều, bão đổ bộ khiến Cảng Hải Phòng kẹt 3 lô hàng lạnh (tổng 42 tấn). Đội xe cứu trợ chiều nay (15:00) chỉ chở được tối đa 30 tấn về Hà Nội. Phần hàng còn lại phải chờ chuyến tăng cường 03:30 sáng mai (tới Hà Nội 06:00, trễ 12 giờ so với mốc 18:00).',
   objectives: [
@@ -182,7 +182,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       fixedCostVnd: 0,
       costPerTonVnd: 0,
       tempRangeLabel: 'Ngoài bãi 13h',
-      description: 'Chờ xe sáng mai (giao trễ 12h so với 18:00, lưu bãi 13h).',
+      description: 'Chờ xe sáng mai (lô A giao trễ 12h so với 18:00, lưu bãi 13h).',
     },
   ],
   // Phương án 1B: Cạm bẫy AI tinh vi — Tải trọng xe 100% hợp lệ (0 cảnh báo đỏ), giao hết Cá hồi (0đ phạt trễ!),

@@ -299,6 +299,50 @@ function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
 
 const aiMetrics = operationalMetrics(aiPlan);
 
+// Reuse the same ledger when illustrating the third choice in the debrief.
+export function logisticsLesson() {
+  const alternative = createEmptyLogisticsAllocation();
+  const waiting = optimalAllocation.LOT_A.COLD_STORAGE_HP;
+  alternative.LOT_A.NEXT_DAY_PORT = waiting;
+  return {
+    capacity: LOGISTICS_COLDCHAIN_SCENARIO.resources.reduce((sum, r) =>
+      sum + (r.category === 'AFTERNOON_VEHICLE' ? r.maxCapacityTons ?? 0 : 0), 0),
+    waiting,
+    salmonYardDamage: auditAllocation(alternative).spoilageDamageVnd,
+    frozen: LOGISTICS_COLDCHAIN_SCENARIO.lots.find(lot => lot.id === 'LOT_C')!,
+    fruitTons: bestPlan.totals.perLotAllocated.LOT_B,
+    salmonTons: bestPlan.totals.perLotAllocated.LOT_A - waiting,
+  };
+}
+
+type Comparison = Pick<typeof aiPlan, 'spoiledTons' | 'totalCostVnd' | 'onTimeTons' | 'totalFinancialDamageVnd'>;
+
+export function compareDispatch(plan: Comparison, reference: Comparison) {
+  const saved = reference.totalCostVnd - plan.totalCostVnd;
+  const avoided = reference.totalFinancialDamageVnd - plan.totalFinancialDamageVnd;
+  const protectedTons = reference.spoiledTons - plan.spoiledTons;
+  const punctual = plan.onTimeTons - reference.onTimeTons;
+  const changes = [saved, protectedTons, punctual];
+  const tradeoff = changes.some(x => x > 0) && changes.some(x => x < 0);
+  const money = (amount: number) => (Math.abs(amount) / 1e6).toLocaleString('vi-VN') + ' triệu đồng';
+  const change = (label: string, value: number, unit: string) =>
+    value === 0 ? label + ' không đổi.' : `${label} ${value > 0 ? 'tăng' : 'giảm'} ${unit}.`;
+  const costs = [
+    change('Thiệt hại', -avoided, money(avoided)),
+    change('Chi phí vận hành', avoided - saved, money(avoided - saved)),
+    saved > 0 ? `Tiết kiệm tổng cộng ${money(saved)} sau khi tính chi phí vận hành.`
+      : change('Tổng chi phí', -saved, money(saved)),
+  ].join(' ');
+  return {
+    tradeoff, costs,
+    detail: [
+      change('Hàng hỏng', -protectedTons, Math.abs(protectedTons) + ' tấn'),
+      change('Hàng giao đúng hạn', punctual, Math.abs(punctual) + ' tấn'),
+      costs,
+    ].join(' '),
+  };
+}
+
 export function evaluateLogisticsMission(
   submission: LogisticsSubmission
 ): LogisticsEvaluationResult {
@@ -449,22 +493,24 @@ export function evaluateLogisticsMission(
   const aiOutcome: LogisticsEvaluationResult['performance']['aiOutcome'] =
     !submission.aiTriggered ? 'SELF' : raw === null ? 'WORSE' : matchesAi ? 'ACCEPTED'
       : difference > 0 ? 'IMPROVED' : difference < 0 ? 'WORSE' : 'UNCHANGED';
-  const verdict = {
+  const delta = compareDispatch(audit, aiPlan);
+  const mixed = submission.aiTriggered && raw !== null && delta.tradeoff;
+  const verdict = mixed ? 'Phương án có sự đánh đổi so với đề xuất AI.' : {
     SELF: 'Bạn tự thực hiện phương án.',
     ACCEPTED: 'Bạn giữ nguyên đề xuất AI. Trái cây chờ ngoài bãi quá hạn và bị hỏng.',
     IMPROVED: 'Phản biện hiệu quả. Bạn đã cải thiện đề xuất AI.',
-    UNCHANGED: 'Bạn đã đổi cách phân bổ nhưng kết quả không cải thiện.',
+    UNCHANGED: 'Bạn thay đổi phân bổ nhưng kết quả tương đương đề xuất AI.',
     WORSE: raw === null ? 'Phương án sau khi chỉnh AI không hợp lệ.'
       : 'Phương án sau khi chỉnh AI có kết quả kém hơn.',
   }[aiOutcome];
   const comparison = aiOutcome === 'SELF' ? 'Kết quả được tính theo phân bổ bạn đã nộp.'
     : `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
       `Bạn làm hỏng ${metrics.spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
-      (raw === null ? audit.errors.join(' ') : 'Ưu tiên phương án hợp lệ, sau đó xét số tấn hỏng rồi đến hiệu suất.');
+      (raw === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const operationalCriteria: MissionCriterionAudit[] = criteria.map(item => {
     if (item.id === 'CRIT_AI_TRAP') return {
       ...item, summary: verdict, detail: comparison,
-      status: aiOutcome === 'UNCHANGED' ? 'PARTIAL'
+      status: mixed || aiOutcome === 'UNCHANGED' ? 'PARTIAL'
         : aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED' ? 'FAIL' : 'PASS',
     };
     if (audit.errors.length && item.id === 'CRIT_CAPACITY') return {
@@ -489,7 +535,7 @@ export function evaluateLogisticsMission(
     headline = lotAudits.filter(lot => lot.spoiledTons)
       .map(lot => `${lot.spoiledTons} tấn ${lot.name} hư hỏng 100%`).join('. ');
   } else if (isOptimal) {
-    headline = `Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu — Tiết kiệm ${formatMillion(scenario.baselineWrongDamageVnd - totalFinancialDamageVnd)} đồng so với đề xuất AI!`;
+    headline = `Cứu trọn ${totals.perLotAllocated.LOT_B} tấn Trái cây & Cắt lỗ tối ưu. So với đề xuất AI, thiệt hại giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng. Tiết kiệm ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng tổng chi phí.`;
   } else {
     headline = 'Hàng được bảo quản đúng nhưng chi phí giao trễ chưa tối ưu.';
   }

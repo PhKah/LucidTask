@@ -32,10 +32,24 @@ export const App: React.FC = () => {
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
 
+  // Keep a failed attempt separate from the last completed evaluation and its profile.
+  const [failedAttempt, setFailedAttempt] = useState<MissionEvaluationResult | null>(null);
+  const displayedEvaluation = failedAttempt ?? lastEvaluation;
+  React.useEffect(() => {
+    if (workflowState !== 'MISSION_ACTIVE') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [workflowState]);
+
   const currentIndustry = IndustryRegistry.getIndustry(selectedMissionId);
 
   const handleSelectMission = (missionId: MissionId) => {
     setSelectedMissionId(missionId);
+    setFailedAttempt(null);
     setWorkflowState('MISSION_BRIEFING');
   };
 
@@ -48,10 +62,11 @@ export const App: React.FC = () => {
   };
 
   const finalizeEvaluation = (evaluation: MissionEvaluationResult, elapsedSeconds: number) => {
+    const invalid = evaluation.missionId === 'IND_LOG_COLDCHAIN' && evaluation.performance.score === null;
     const updatedCompleted = completedMissionIds.includes(evaluation.missionId)
       ? completedMissionIds
       : [...completedMissionIds, evaluation.missionId];
-    setCompletedMissionIds(updatedCompleted);
+
 
     if (evaluation.aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
       telemetryBus.publish('ai_copilot_accepted', { mission_id: evaluation.missionId });
@@ -68,6 +83,13 @@ export const App: React.FC = () => {
       composite_score: evaluation.scores.composite,
     });
 
+    if (invalid) {
+      setFailedAttempt(evaluation);
+      setWorkflowState('MISSION_DEBRIEF');
+      return;
+    }
+    setFailedAttempt(null);
+    setCompletedMissionIds(updatedCompleted);
     const profile = ScoringEngine.buildCompetencyProfile(evaluation, updatedCompleted.length);
     const programs = IndustryRegistry.getPrograms(evaluation.missionId);
     const ranked = ScoringEngine.rankPrograms(profile, programs);
@@ -91,16 +113,14 @@ export const App: React.FC = () => {
   };
 
   const handleReturnToSelector = () => {
-    setLastEvaluation(null);
-    setCompetencyProfile(null);
-    setMatchedPrograms([]);
-    setSelectedProgramId(null);
-    setIsRevealed(false);
+    if (workflowState === 'MISSION_ACTIVE' &&
+        !window.confirm('Về trang chủ sẽ mất bài đang làm. Các nhiệm vụ đã hoàn thành vẫn được giữ. Bạn muốn rời nhiệm vụ?')) return;
+    setFailedAttempt(null);
     setWorkflowState('IDLE');
   };
 
   const handleRetryCurrentMission = () => {
-    setLastEvaluation(null);
+    setFailedAttempt(null);
     setWorkflowState('MISSION_ACTIVE');
   };
 
@@ -143,15 +163,15 @@ export const App: React.FC = () => {
         />
       )}
 
-      {workflowState === 'MISSION_DEBRIEF' && lastEvaluation && (
+      {workflowState === 'MISSION_DEBRIEF' && displayedEvaluation && (
         <MissionDebrief
-          evaluation={lastEvaluation}
-          onProceedToMatching={() => setWorkflowState('BLIND_MATCHING')}
+          evaluation={displayedEvaluation}
+          onProceedToMatching={() => { if (!failedAttempt) setWorkflowState('BLIND_MATCHING'); }}
           onRetryMission={handleRetryCurrentMission}
         />
       )}
 
-      {workflowState === 'BLIND_MATCHING' && competencyProfile && (
+      {workflowState === 'BLIND_MATCHING' && !failedAttempt && competencyProfile && (
         <div className="space-y-10 animate-fadeIn">
           <CompetencyRadar
             profile={competencyProfile}
@@ -171,7 +191,7 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {workflowState === 'REVEALED_REPORT' && competencyProfile && (
+      {workflowState === 'REVEALED_REPORT' && !failedAttempt && competencyProfile && (
         <ParentAlignmentKit
           profile={competencyProfile}
           matchedPrograms={matchedPrograms}

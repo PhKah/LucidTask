@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import LogisticsDispatchBoard from '../../src/components/missions/LogisticsDispatchBoard';
 import MissionDebrief from '../../src/components/missions/MissionDebrief';
@@ -6,6 +6,10 @@ import { evaluateLogisticsMission } from '../../src/engine/MissionEvaluators';
 import { LOGISTICS_COLDCHAIN_SCENARIO } from '../../src/registry/logistics_coldchain/scenario';
 import App from '../../src/App';
 import { telemetryBus } from '../../src/engine/TelemetryBus';
+
+beforeEach(() => {
+  localStorage.setItem('lucidtask.logistics.guide.v1', 'seen');
+});
 
 describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Limit Alert & AI Trap 1B)', () => {
   it('completes full flow: Briefing -> Rulebook Popover -> AI Trap 1B -> Reject -> Click-to-Assign 42t -> Debrief (72M) -> Blind Matching (IT-BLIND-01) -> A4 Report', () => {

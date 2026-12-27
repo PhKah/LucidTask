@@ -4,6 +4,7 @@ import { telemetryBus } from '../engine/TelemetryBus';
 
 interface CountdownTimerProps {
   initialSeconds: number;
+  startedAt?: number;
   isRunning: boolean;
   onTimeUp: () => void;
   onTick?: (remaining: number) => void;
@@ -12,6 +13,7 @@ interface CountdownTimerProps {
 
 export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   initialSeconds,
+  startedAt,
   isRunning,
   onTimeUp,
   onTick,
@@ -27,6 +29,27 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   useEffect(() => {
     if (!isRunning) return;
+
+    // Logistics uses the same wall clock as its submission, including during a replay.
+    if (startedAt !== undefined) {
+      const tick = () => {
+        const next = Math.max(0, initialSeconds - Math.floor((Date.now() - startedAt) / 1000));
+        setRemaining(next);
+        if (next === 0) {
+          clearInterval(interval);
+          onTimeUp();
+        } else if (next <= 60 && !stressFiredRef.current) {
+          stressFiredRef.current = true;
+          telemetryBus.publish('stress_spike_entered', { remaining_sec: next });
+        }
+      };
+      const interval = setInterval(tick, 1000);
+      document.addEventListener('visibilitychange', tick);
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', tick);
+      };
+    }
 
     const timer = setInterval(() => {
       setRemaining(prev => {
@@ -54,7 +77,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isRunning, onTimeUp, onTick, pendingTasksCount]);
+  }, [isRunning, onTimeUp, onTick, pendingTasksCount, startedAt, initialSeconds]);
 
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;

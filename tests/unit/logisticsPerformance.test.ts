@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateLogisticsMission, computeLogisticsPassiveTotals } from '../../src/engine/MissionEvaluators';
+import { compareDispatch, logisticsLesson, evaluateLogisticsMission, computeLogisticsPassiveTotals } from '../../src/engine/MissionEvaluators';
 import { ScoringEngine } from '../../src/engine/ScoringEngine';
 import { createEmptyLogisticsAllocation, optimalAllocation, LOGISTICS_COLDCHAIN_SCENARIO as scenario } from '../../src/registry/logistics_coldchain/scenario';
 import programs from '../../src/registry/logistics_coldchain/programs.json';
@@ -18,6 +18,29 @@ function evaluate(allocation: LogisticsAllocationMatrix, extra: Partial<Logistic
 }
 
 describe('Logistics operational performance', () => {
+  it('describes tradeoffs without rewriting behavioral classification', () => {
+    const split = structuredClone(optimalAllocation);
+    Object.assign(split.LOT_A, { COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 1 });
+    const result = evaluate(split);
+    expect(result.totalFinancialDamageVnd).toBe(286e6);
+    expect(result.transportAndStorageCostVnd).toBe(33e6);
+    expect(result.performance).toMatchObject({
+      totalCostVnd: 319e6, score: 66, aiOutcome: 'IMPROVED',
+      aiSummary: expect.stringContaining('đánh đổi'),
+    });
+    expect(result.performance.aiComparison).toContain('Tổng chi phí tăng 127,5 triệu');
+    const less = { spoiledTons: 1, totalCostVnd: 319e6, onTimeTons: 40, totalFinancialDamageVnd: 286e6 };
+    const more = { spoiledTons: 2, totalCostVnd: 191.5e6, onTimeTons: 40, totalFinancialDamageVnd: 160e6 };
+    expect(compareDispatch(more, less).tradeoff).toBe(true);
+    expect(compareDispatch(more, less).detail).toContain('Hàng hỏng tăng 1 tấn');
+    expect(compareDispatch(more, more).costs).toContain('Tổng chi phí không đổi');
+    const best = evaluate(optimalAllocation).performance.aiComparison;
+    for (const label of ['giảm 88 triệu', 'tăng 3 triệu', 'tổng cộng 85 triệu']) expect(best).toContain(label);
+    expect(logisticsLesson()).toMatchObject({
+      capacity: 30, waiting: 2, salmonYardDamage: 500e6, fruitTons: 14, salmonTons: 16,
+    });
+  });
+
   it.each([
     [optimalAllocation, 72, 34.5, 106.5, 0, 40, 100, 'IMPROVED'],
     [ai, 160, 31.5, 191.5, 2, 40, 76, 'ACCEPTED'],
