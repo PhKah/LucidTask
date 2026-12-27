@@ -27,19 +27,30 @@ export const createEmptyLogisticsAllocation = (): LogisticsAllocationMatrix => (
   },
 });
 
+// Use all 30 afternoon tons for fresh cargo and store the remaining 12 tons.
+export const optimalAllocation = createEmptyLogisticsAllocation();
+optimalAllocation.LOT_A.TRUCK_20FT = 15;
+optimalAllocation.LOT_A.VAN_1 = 1;
+optimalAllocation.LOT_A.COLD_STORAGE_HP = 2;
+optimalAllocation.LOT_B.VAN_1 = 4;
+optimalAllocation.LOT_B.VAN_2 = 5;
+optimalAllocation.LOT_B.VAN_3 = 5;
+optimalAllocation.LOT_C.COLD_STORAGE_HP = 10;
+
 export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
   missionId: 'IND_LOG_COLDCHAIN',
   title: 'Điều Phối Chuỗi Cung Ứng Lạnh & Tối Thiểu Hóa Thiệt Hại Sự Cố',
   roleTitle: 'Điều phối viên Vận tải Lạnh',
   durationMinutes: 10,
   currentClock: '14:30 Hôm nay',
+  stagingHours: 13,
   nextConvoySchedule: '03:30 Sáng mai → Hà Nội 06:00 (Trễ 12 giờ)',
   contextStory:
     '14:30 chiều, bão đổ bộ khiến Cảng Hải Phòng kẹt 3 lô hàng lạnh (tổng 42 tấn). Đội xe cứu trợ chiều nay (15:00) chỉ chở được tối đa 30 tấn về Hà Nội. Phần hàng còn lại phải chờ chuyến tăng cường 03:30 sáng mai (tới Hà Nội 06:00, trễ 12 giờ so với mốc 18:00).',
   objectives: [
     'Chạm chọn từng Lô hàng (hoặc kéo-thả) để xếp đủ 42 tấn lên 4 xe chiều nay, Kho lạnh HP hoặc Bãi chờ 03:30.',
-    'Tuyệt đối không xếp vượt tải trọng xe (15t / 5t) và bảo toàn đúng nhiệt độ của từng lô hàng.',
-    'Tối thiểu hóa tổng thiệt hại (phạt giao trễ vs. hỏng hàng) và chốt lệnh gửi Giám đốc Vận hành.',
+    'Không xếp hàng vượt quá tải trọng cho phép của từng xe (15 tấn đối với xe 20ft và 5 tấn đối với mỗi xe Van). Đảm bảo đúng nhiệt độ bảo quản của từng lô hàng.',
+    'Tối thiểu hóa tổng thiệt hại (tiền phạt giao trễ và thiệt hại do hỏng hàng) và chốt lệnh gửi Giám đốc Vận hành.',
   ],
   lots: [
     {
@@ -47,6 +58,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       code: 'Lô #A',
       name: 'Cá hồi tươi',
       totalTons: 18,
+      nextDayDelayHours: 12,
       shelfLifeHours: 36,
       shelfLifeLabel: 'Hạn sử dụng còn 36 giờ nếu bảo quản đúng',
       tempRequirementLabel: '0°C đến +4°C',
@@ -63,6 +75,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       code: 'Lô #B',
       name: 'Trái cây nhiệt đới',
       totalTons: 14,
+      nextDayDelayHours: 0,
       shelfLifeHours: 12,
       shelfLifeLabel: 'Chờ ngoài bãi tối đa 12 giờ',
       tempRequirementLabel: '+2°C đến +8°C',
@@ -79,6 +92,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       code: 'Lô #C',
       name: 'Thủy sản đông sâu',
       totalTons: 10,
+      nextDayDelayHours: 0,
       shelfLifeHours: 4320,
       shelfLifeLabel: 'Hạn sử dụng 6 tháng',
       tempRequirementLabel: '-18°C trở xuống',

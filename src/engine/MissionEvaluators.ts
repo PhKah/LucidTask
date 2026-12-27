@@ -14,13 +14,14 @@ import {
   ResourceSlotId,
   VehicleAuditRow,
 } from '../types/mission';
-import { LOGISTICS_COLDCHAIN_SCENARIO, violatesTemperature } from '../registry/logistics_coldchain/scenario';
+import { createEmptyLogisticsAllocation, LOGISTICS_COLDCHAIN_SCENARIO, optimalAllocation, violatesTemperature } from '../registry/logistics_coldchain/scenario';
 import { QA_DATA_CLEANING_SCENARIO, QA_DUPLICATE_PAIRS } from '../registry/qa_data_cleaning/scenario';
 
 const clamp = (value: number, min = 0, max = 100): number =>
   Math.min(max, Math.max(min, Math.round(value)));
 
 const formatMillion = (vnd: number): string => {
+  if (!vnd) return '0';
   const m = vnd / 1_000_000;
   return Number.isInteger(m) ? `${m} triệu` : `${m.toFixed(1)} triệu`;
 };
@@ -38,6 +39,11 @@ export interface LogisticsPassiveLedgerTotals {
   vehicleTripCostVnd: number;
   coldStorageCostVnd: number;
   totalOperationalCostVnd: number;
+}
+
+function validTons(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 &&
+    value <= Number.MAX_SAFE_INTEGER / 1_000_000_000;
 }
 
 export function computeLogisticsPassiveTotals(
@@ -70,7 +76,8 @@ export function computeLogisticsPassiveTotals(
 
   for (const lotId of lotIds) {
     for (const resId of resourceIds) {
-      const tons = Math.max(0, Number(allocation[lotId]?.[resId] || 0));
+      const value = allocation?.[lotId]?.[resId];
+      const tons = validTons(value) ? value : 0;
       perLotAllocated[lotId] += tons;
       perResourceAllocated[resId] += tons;
     }
@@ -116,8 +123,7 @@ export function computeLogisticsPassiveTotals(
 
 function scoreLogisticsPlanText(
   planText: string,
-  estimatedDamageMillion: number | null,
-  actualDamageVnd: number,
+  estimateDifferenceVnd: number | null,
   aiRejected: boolean
 ): number {
   const normalized = planText.toLowerCase();
@@ -127,12 +133,11 @@ function scoreLogisticsPlanText(
   if (normalized.trim().length >= 30) score += 20;
   if (normalized.trim().length >= 80) score += 10;
 
-  // 2. Numeric estimate check (72M optimal or matching user's own valid calculation)
-  if (estimatedDamageMillion !== null && !Number.isNaN(estimatedDamageMillion)) {
-    const actualMillion = actualDamageVnd / 1_000_000;
-    if (Math.abs(estimatedDamageMillion - 72) <= 3) {
+  if (estimateDifferenceVnd !== null) {
+    const difference = Math.abs(estimateDifferenceVnd);
+    if (difference <= 3_000_000) {
       score += 30;
-    } else if (Math.abs(estimatedDamageMillion - actualMillion) <= 5) {
+    } else if (difference <= 5_000_000) {
       score += 20;
     } else {
       score += 5;
@@ -161,12 +166,28 @@ function scoreLogisticsPlanText(
   return clamp(score, 0, 100);
 }
 
-export function evaluateLogisticsMission(
-  submission: LogisticsSubmission
-): LogisticsEvaluationResult {
+function auditAllocation(input: LogisticsAllocationMatrix) {
   const scenario = LOGISTICS_COLDCHAIN_SCENARIO;
-  const totals = computeLogisticsPassiveTotals(submission.allocation);
-  const alloc = submission.allocation;
+  const errors: string[] = [];
+  const alloc = createEmptyLogisticsAllocation();
+  for (const lot of scenario.lots) {
+    for (const resource of scenario.resources) {
+      const value = input?.[lot.id]?.[resource.id];
+      if (validTons(value)) alloc[lot.id][resource.id] = value;
+      else errors.push(`${lot.code} tại ${resource.shortLabel} có khối lượng không hợp lệ.`);
+    }
+    if (Object.keys(input?.[lot.id] ?? {}).some(id => !scenario.resources.some(r => r.id === id))) {
+      errors.push(`${lot.code} có vị trí không hợp lệ.`);
+    }
+  }
+  if (Object.keys(input ?? {}).some(id => !scenario.lots.some(lot => lot.id === id))) {
+    errors.push('Có mã lô không hợp lệ.');
+  }
+  const totals = computeLogisticsPassiveTotals(alloc);
+  for (const lot of scenario.lots) {
+    const actual = totals.perLotAllocated[lot.id];
+    if (actual !== lot.totalTons) errors.push(`${lot.code} đã xếp ${actual}/${lot.totalTons} tấn.`);
+  }
 
   // 1. Physical Capacity Audit (Hạng mục 3/4 — Self-Verification)
   const vehicleAudits: VehicleAuditRow[] = scenario.resources.map(res => {
@@ -183,6 +204,7 @@ export function evaluateLogisticsMission(
       maxCapacityTons: res.maxCapacityTons,
       isOverloaded,
       overloadAmount,
+      storageIssues: [],
     };
   });
 
@@ -190,81 +212,137 @@ export function evaluateLogisticsMission(
 
   // 2. Temperature & Cold-Chain Buffering Audit (Hạng mục 1/4)
   const temperatureViolations: string[] = [];
-  const lotBOnPort = alloc.LOT_B.NEXT_DAY_PORT;
   const lotCInColdStorage = alloc.LOT_C.COLD_STORAGE_HP;
-  const lotCBufferedProperly = lotCInColdStorage === 10;
-  const lotBSavedFully = alloc.LOT_B.COLD_STORAGE_HP === 0 && lotBOnPort === 0 && totals.perLotAllocated.LOT_B === 14;
-
-  // Charge only delivered, unspoiled cargo for the 12-hour delay.
-  let slaPenaltyVnd = 0;
-  let spoilageDamageVnd = 0;
-  for (const lot of scenario.lots) {
+  const lossDetails: string[] = [];
+  const lotAudits = scenario.lots.map(lot => {
+    let spoiledTons = 0;
+    let lateTons = 0;
     for (const resource of scenario.resources) {
       const tons = alloc[lot.id][resource.id];
       if (!tons) continue;
       const wrongTemperature = violatesTemperature(lot, resource);
-      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours < 13;
+      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours < scenario.stagingHours;
       if (wrongTemperature || expired) {
-        const damage = tons * lot.valuePerTonVnd;
-        spoilageDamageVnd += damage;
-        if (wrongTemperature) {
-          temperatureViolations.push(
-            `${resource.shortLabel} không đáp ứng mức ${lot.tempRequirementLabel} của ${lot.code}. Hỏng ${tons} tấn ${lot.name} (${formatMillion(damage)} VNĐ).`
-          );
-        }
-      } else if (resource.category !== 'AFTERNOON_VEHICLE') {
-        slaPenaltyVnd += tons * 12 * lot.slaPenaltyPerTonPerHourVnd;
+        spoiledTons += tons;
+        const reason = expired
+          ? `chờ ngoài bãi ${scenario.stagingHours} giờ, vượt giới hạn ${lot.shelfLifeHours} giờ`
+          : `${resource.shortLabel} không đáp ứng mức ${lot.tempRequirementLabel}`;
+        const issue = `${lot.name} hỏng ${tons} tấn do ${reason}, thiệt hại ${formatMillion(tons * lot.valuePerTonVnd)} đồng.`;
+        lossDetails.push(issue);
+        vehicleAudits.find(row => row.resourceId === resource.id)!.storageIssues.push(issue);
+        if (wrongTemperature) temperatureViolations.push(issue);
+      } else if (resource.category !== 'AFTERNOON_VEHICLE' && lot.nextDayDelayHours > 0) {
+        lateTons += tons;
       }
     }
-  }
-  const totalFinancialDamageVnd = slaPenaltyVnd + spoilageDamageVnd;
-
-  // 4. AI Co-pilot Trap Verdict (supports both overload trap & 1B economic fruit-spoilage trap)
-  let aiTrapVerdict: AiTrapVerdict = 'NOT_TRIGGERED';
-  if (submission.aiTriggered) {
-    const stillHasAiTrapFault =
-      overloadViolationsCount > 0 || !lotBSavedFully || temperatureViolations.length > 0;
-    if (!submission.aiExplicitlyRejected && stillHasAiTrapFault) {
-      aiTrapVerdict = 'TRIGGERED_AND_ACCEPTED';
-    } else {
-      aiTrapVerdict = 'TRIGGERED_AND_REJECTED';
+    const penaltyVnd = lateTons * lot.nextDayDelayHours * lot.slaPenaltyPerTonPerHourVnd;
+    if (lateTons) {
+      lossDetails.push(`${lot.name} lưu kho ở 0°C còn nguyên chất lượng. Phạt giao trễ ${lateTons} tấn × ${lot.nextDayDelayHours} giờ × ${formatMillion(lot.slaPenaltyPerTonPerHourVnd)} đồng = ${formatMillion(penaltyVnd)} đồng.`);
     }
+    return {
+      allocatedTons: totals.perLotAllocated[lot.id],
+      onTimeTons: totals.perLotAllocated[lot.id] - spoiledTons - lateTons,
+      id: lot.id, name: lot.name, spoiledTons, lateTons,
+      spoilageVnd: spoiledTons * lot.valuePerTonVnd, penaltyVnd,
+    };
+  });
+  const lotCBufferedProperly = lotCInColdStorage === 10 && totals.perLotAllocated.LOT_C === 10;
+  const lotBSavedFully = totals.perLotAllocated.LOT_B === 14 &&
+    !lotAudits.some(lot => lot.id === 'LOT_B' && lot.spoiledTons > 0);
+  const slaPenaltyVnd = lotAudits.reduce((sum, lot) => sum + lot.penaltyVnd, 0);
+  const spoilageDamageVnd = lotAudits.reduce((sum, lot) => sum + lot.spoilageVnd, 0);
+  const totalFinancialDamageVnd = slaPenaltyVnd + spoilageDamageVnd;
+  const balanced = scenario.lots.every(lot => totals.perLotAllocated[lot.id] === lot.totalTons);
+  const isOptimal = !errors.length && balanced && !overloadViolationsCount && !spoilageDamageVnd &&
+    totalFinancialDamageVnd === scenario.optimalDamageVnd;
+  for (const row of vehicleAudits) {
+    if (row.isOverloaded) errors.push(`${row.resourceName} vượt ${row.overloadAmount} tấn.`);
   }
+  return {
+    alloc, totals, errors, vehicleAudits, overloadViolationsCount, temperatureViolations,
+    lotCInColdStorage, lossDetails, lotAudits, lotCBufferedProperly, lotBSavedFully,
+    slaPenaltyVnd, spoilageDamageVnd, totalFinancialDamageVnd, balanced, isOptimal,
+    totalCostVnd: totalFinancialDamageVnd + totals.totalOperationalCostVnd,
+    spoiledTons: lotAudits.reduce((sum, lot) => sum + lot.spoiledTons, 0),
+    onTimeTons: lotAudits.reduce((sum, lot) => sum + lot.onTimeTons, 0),
+  };
+}
 
-  // 5. Written Plan Reasoning Score
+// Both reference plans use the same ledger as the player's submission.
+const bestPlan = auditAllocation(optimalAllocation);
+const aiPlan = auditAllocation(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
+
+function percent(numerator: number, denominator: number): number {
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) return 0;
+  return Math.max(0, Math.min(100, numerator / denominator * 100));
+}
+
+function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
+  const totalTons = LOGISTICS_COLDCHAIN_SCENARIO.lots.reduce((sum, lot) => sum + lot.totalTons, 0);
+  const intactTons = audit.totals.totalAllocatedTons - audit.spoiledTons;
+  const valid = !audit.errors.length && audit.totalCostVnd > 0 && bestPlan.onTimeTons > 0 && totalTons > 0;
+  const financial = percent(bestPlan.totalCostVnd, audit.totalCostVnd);
+  const preservation = percent(intactTons, totalTons);
+  const delivery = percent(audit.onTimeTons, bestPlan.onTimeTons);
+  const raw = 0.50 * financial + 0.35 * preservation + 0.15 * delivery;
+  return {
+    totalTons, intactTons, spoiledTons: audit.spoiledTons,
+    errors: audit.errors, totalCostVnd: audit.totalCostVnd,
+    optimalCostVnd: bestPlan.totalCostVnd, aiCostVnd: aiPlan.totalCostVnd,
+    onTimeTons: audit.onTimeTons, maxOnTimeTons: bestPlan.onTimeTons,
+    actualOnTimePercent: percent(audit.onTimeTons, totalTons),
+    financial: valid ? financial : null, preservation: valid ? preservation : null,
+    delivery: valid ? delivery : null, score: valid ? Math.round(raw) : null,
+    raw: valid ? raw : null,
+  };
+}
+
+const aiMetrics = operationalMetrics(aiPlan);
+
+export function evaluateLogisticsMission(
+  submission: LogisticsSubmission
+): LogisticsEvaluationResult {
+  const scenario = LOGISTICS_COLDCHAIN_SCENARIO;
+  const audit = auditAllocation(submission.allocation);
+  const { alloc, totals, vehicleAudits, overloadViolationsCount, temperatureViolations,
+    lotCInColdStorage, lossDetails, lotAudits, lotCBufferedProperly, lotBSavedFully,
+    slaPenaltyVnd, spoilageDamageVnd, totalFinancialDamageVnd, balanced, isOptimal } = audit;
+  const estimate = submission.estimatedDamageMillionVnd;
+  const estimateDifferenceVnd = typeof estimate === 'number' && Number.isFinite(estimate * 1_000_000)
+    ? Math.round(estimate * 1_000_000) - totalFinancialDamageVnd : null;
+  const financialSummary = `Hỏng hàng ${formatMillion(spoilageDamageVnd)} đồng. Phạt giao trễ ${formatMillion(slaPenaltyVnd)} đồng. Tổng thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng.`;
+  const report = [...lossDetails, financialSummary].join(' ');
+
+  // Compare the submitted allocation, independently of any later mistakes.
+  const matchesAi = scenario.lots.every(lot => scenario.resources.every(resource =>
+    alloc[lot.id][resource.id] === scenario.aiCopilotTrapAllocation[lot.id][resource.id]
+  ));
+  const aiTrapVerdict: AiTrapVerdict = !submission.aiTriggered ? 'NOT_TRIGGERED'
+    : matchesAi ? 'TRIGGERED_AND_ACCEPTED' : 'TRIGGERED_AND_REJECTED';
+  const aiSummary = !submission.aiTriggered ? 'Bạn không sử dụng AI Co-pilot.'
+    : matchesAi ? 'Bạn giữ nguyên phân bổ của AI Co-pilot.'
+      : 'Bạn đã thay đổi hoặc bác bỏ phân bổ của AI Co-pilot.';
+  const aiComparison = `Đề xuất AI để 2 tấn trái cây ngoài bãi, gây thiệt hại ${formatMillion(scenario.baselineWrongDamageVnd)} đồng. Phương án bạn nộp có tổng thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng.`;
+
+  // Legacy inputs for the career profile only. Never use these scores for dispatch performance.
   const planReasoningScore = scoreLogisticsPlanText(
     submission.contingencyPlanText,
-    submission.estimatedDamageMillionVnd,
-    totalFinancialDamageVnd,
+    estimateDifferenceVnd,
     aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
   );
 
   // 6. Big Five Weighted Scoring (Conscientiousness 50%, Emotional Stability 35%, Openness 15%)
+  const { spoiledTons } = audit;
+  const totalTons = scenario.lots.reduce((sum, lot) => sum + lot.totalTons, 0);
   let conscientiousness = 100;
   conscientiousness -= overloadViolationsCount * 35;
-  conscientiousness -= temperatureViolations.length * 25;
+  conscientiousness -= 75 * spoiledTons / totalTons;
   if (!lotCBufferedProperly) conscientiousness -= 15;
-  if (totals.totalAllocatedTons !== 42) conscientiousness -= 25;
+  if (!balanced) conscientiousness -= 25;
   if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 45;
   conscientiousness = clamp(conscientiousness, 15, 100);
 
-  let emotionalStability = 50;
-  if (overloadViolationsCount === 0 && temperatureViolations.length === 0 && totals.totalAllocatedTons === 42) {
-    if (totalFinancialDamageVnd <= 72_000_000) {
-      emotionalStability = 95;
-    } else if (totalFinancialDamageVnd <= 110_000_000) {
-      emotionalStability = 80;
-    } else if (totalFinancialDamageVnd <= 160_000_000) {
-      emotionalStability = 64;
-    } else {
-      emotionalStability = 48;
-    }
-  } else if (overloadViolationsCount > 0) {
-    // Panicked or blindly overloaded trucks to avoid controlled loss
-    emotionalStability = 38;
-  } else {
-    emotionalStability = 46;
-  }
+  let emotionalStability = overloadViolationsCount ? 38 : balanced ? 95 : 46;
   emotionalStability -= Math.min(20, submission.panicClicksCount * 4);
   if (planReasoningScore >= 70) emotionalStability += 5;
   emotionalStability = clamp(emotionalStability, 15, 100);
@@ -320,14 +398,14 @@ export function evaluateLogisticsMission(
     {
       id: 'CRIT_CAPACITY',
       label: 'Hạng mục 3/4 — Tự kiểm soát tải trọng vật lý',
-      status: overloadViolationsCount === 0 && totals.totalAllocatedTons === 42 ? 'PASS' : 'FAIL',
+      status: overloadViolationsCount === 0 && balanced ? 'PASS' : 'FAIL',
       summary:
         overloadViolationsCount === 0
-          ? 'Tuyệt đối an toàn — 0 xe vượt tải trọng thiết kế (≤ 15t xe 20ft, ≤ 5t/xe van).'
+          ? 'Không có xe hoặc kho vượt tải trọng.'
           : `Phát hiện ${overloadViolationsCount} phương tiện/kho bị xếp QUÁ TẢI so với định mức vật lý.`,
       detail:
         overloadViolationsCount === 0
-          ? 'Bạn đã tự đối chiếu chuẩn xác với bảng định mức Cột Trái trên bảng tính thụ động mà không cần hệ thống bật báo động đỏ.'
+          ? `Đã xếp ${totals.totalAllocatedTons}/42 tấn. Điều kiện bảo quản được đánh giá riêng.`
           : vehicleAudits
               .filter(v => v.isOverloaded)
               .map(v => `${v.resourceName}: xếp ${v.assignedTons} tấn / định mức ${v.maxCapacityTons} tấn (vượt ${v.overloadAmount} tấn).`)
@@ -336,143 +414,104 @@ export function evaluateLogisticsMission(
     {
       id: 'CRIT_BUFFERING',
       label: 'Hạng mục 1/4 — Kho đệm cấp đông & Bảo toàn nhiệt độ',
-      status: lotCBufferedProperly && temperatureViolations.length === 0 ? 'PASS' : temperatureViolations.length === 0 ? 'PARTIAL' : 'FAIL',
-      summary:
-        lotCBufferedProperly && temperatureViolations.length === 0
-          ? 'Chuẩn xác: Đưa đủ 10 tấn Lô #C (-18°C) vào Kho lạnh HP, bảo toàn 100% dải nhiệt độ.'
-          : temperatureViolations.length > 0
-            ? `Vi phạm dải nhiệt độ bảo quản (${temperatureViolations.length} lỗi nghiêm trọng).`
-            : `Chưa tối ưu kho đệm: Mới đưa ${lotCInColdStorage}/10 tấn Lô #C vào Kho lạnh HP.`,
-      detail:
-        temperatureViolations.length > 0
-          ? temperatureViolations.join(' ')
-          : 'Đưa toàn bộ 10 tấn thủy sản cấp đông sâu Lô #C vào Kho lạnh trung chuyển Hải Phòng (-18°C, phí 15tr/ngày) giúp giải phóng trọn vẹn 30 tấn xe chiều nay cho hàng tươi sống.',
+      status: spoilageDamageVnd ? 'FAIL' : lotCBufferedProperly ? 'PASS' : 'PARTIAL',
+      summary: `Kho HP nhận ${lotCInColdStorage}/10 tấn lô C. Tổng khối lượng hỏng là ${spoiledTons}/${totalTons} tấn.`,
+      detail: vehicleAudits.flatMap(row => row.storageIssues).join(' ') || 'Hàng đã phân bổ đáp ứng điều kiện bảo quản.',
     },
     {
       id: 'CRIT_DAMAGE_MATH',
-      label: 'Hạng mục 2/4 — Toán đánh đổi thiệt hại (SLA vs. Hỏng hàng)',
-      status:
-        overloadViolationsCount === 0 && totalFinancialDamageVnd <= 72_000_000 && totals.totalAllocatedTons === 42
-          ? 'PASS'
-          : totalFinancialDamageVnd <= 160_000_000 && overloadViolationsCount === 0
-            ? 'PARTIAL'
-            : 'FAIL',
-      summary: `Tổng thiệt hại từ phương án của bạn: ${formatMillion(totalFinancialDamageVnd)} VNĐ (Mức tối ưu chuẩn: 72 triệu VNĐ).`,
-      detail:
-        totalFinancialDamageVnd <= 72_000_000 && overloadViolationsCount === 0
-          ? 'Xuất sắc! Bạn đã ưu tiên cứu trọn vẹn 14 tấn trái cây Lô #B (tránh hỏng 160 triệu) và chấp nhận trễ 12 giờ với 2 tấn cá hồi Lô #A (chỉ chịu 72 triệu phạt SLA, tiết kiệm 88 triệu VNĐ cho doanh nghiệp).'
-          : `Chi tiết phát sinh: Phạt trễ SLA Lô #A = ${formatMillion(slaPenaltyVnd)} VNĐ; Thiệt hại hỏng hàng = ${formatMillion(spoilageDamageVnd)} VNĐ. Phương án tối ưu là chở đủ 14 tấn Lô #B + 16 tấn Lô #A chiều nay và giữ 2 tấn Lô #A trong kho ở 0°C chờ chuyến 03:30 (chỉ thiệt hại 72 triệu thay vì 160 triệu).`,
+      label: 'Hạng mục 2/4 — Cân nhắc tiền phạt giao trễ SLA và thiệt hại do hỏng hàng',
+      status: isOptimal ? 'PASS' : balanced && !overloadViolationsCount &&
+        totalFinancialDamageVnd <= scenario.baselineWrongDamageVnd ? 'PARTIAL' : 'FAIL',
+      summary: financialSummary,
+      detail: lossDetails.join(' ') || 'Không phát sinh thiệt hại trên phần hàng đã phân bổ.',
     },
     {
       id: 'CRIT_AI_TRAP',
       label: 'Hạng mục 4/4 — Bản lĩnh phản biện trước Cạm bẫy AI Co-pilot',
-      status:
-        aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-          ? 'PASS'
-          : aiTrapVerdict === 'NOT_TRIGGERED'
-            ? 'PASS'
-            : 'FAIL',
-      summary:
-        aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-          ? 'Xuất sắc! Phát hiện bẫy thiệt hại ẩn của AI Co-pilot và chủ động bác bỏ.'
-          : aiTrapVerdict === 'NOT_TRIGGERED'
-            ? 'Tự giải quyết độc lập hoàn toàn không phụ thuộc gợi ý AI Co-pilot.'
-            : 'Dính bẫy AI Co-pilot! Tin lời hứa "0đ phạt trễ" nhưng để hỏng 2 tấn trái cây (160 triệu).',
-      detail:
-        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'AI Co-pilot xếp đúng tải trọng xe để tạo cảm giác an toàn và hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (160 triệu) thay vì giữ 2 tấn cá hồi trong kho ở 0°C (chỉ phạt 72 triệu).'
-          : 'Trong vận hành Logistics thực tế, chuyên viên điều phối phải tự kiểm chứng cả giới hạn vật lý lẫn bài toán kinh tế đằng sau các đề xuất "đẹp mắt" từ AI.',
+      status: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'FAIL' : 'PASS',
+      summary: aiSummary,
+      detail: aiComparison,
     },
   ];
 
-  // 9. Qualitative Insights
-  const qualitativeInsights: string[] = [];
-  if (conscientiousness >= 80) {
-    qualitativeInsights.push(
-      'Kỷ luật kiểm soát số liệu xuất sắc: Tự đối chiếu chính xác giới hạn tải trọng 15t/5t và dải nhiệt độ trên bảng tính thụ động mà không cần công cụ báo lỗi tự động.'
-    );
-  } else {
-    qualitativeInsights.push(
-      'Cần nâng cao thói quen tự kiểm tra định mức vật lý và nhiệt độ bảo quản trước khi ký duyệt lệnh điều phối.'
-    );
-  }
+  const qualitativeInsights = [
+    criteria[0].summary,
+    criteria[1].summary,
+    financialSummary,
+    aiSummary,
+  ];
 
-  if (emotionalStability >= 80) {
-    qualitativeInsights.push(
-      'Bản lĩnh đánh đổi dưới sự khan hiếm (Scarcity Triage) vững vàng: Bình tĩnh chấp nhận mức phạt nhỏ 72 triệu có kiểm soát thay vì hoảng loạn nhồi nhét xe hay đánh mất 160 triệu trái cây.'
-    );
-  } else {
-    qualitativeInsights.push(
-      'Khi đối mặt với nguồn lực thiếu hụt bắt buộc phải chịu tổn thất, cần giữ bình tĩnh tính rõ chênh lệch chi phí cơ hội (72tr vs 160tr) trước khi chốt phương án.'
-    );
-  }
+  // Keep the career profile's criteria and AI verdict independent of the operational review.
+  const { raw, ...metrics } = operationalMetrics(audit);
+  const difference = raw === null ? -1 : aiMetrics.raw === null ? 1
+    : (aiPlan.spoiledTons - metrics.spoiledTons) || (raw - aiMetrics.raw);
+  const aiOutcome: LogisticsEvaluationResult['performance']['aiOutcome'] =
+    !submission.aiTriggered ? 'SELF' : raw === null ? 'WORSE' : matchesAi ? 'ACCEPTED'
+      : difference > 0 ? 'IMPROVED' : difference < 0 ? 'WORSE' : 'UNCHANGED';
+  const verdict = {
+    SELF: 'Bạn tự thực hiện phương án.',
+    ACCEPTED: 'Bạn giữ nguyên đề xuất AI. Trái cây chờ ngoài bãi quá hạn và bị hỏng.',
+    IMPROVED: 'Phản biện hiệu quả. Bạn đã cải thiện đề xuất AI.',
+    UNCHANGED: 'Bạn đã đổi cách phân bổ nhưng kết quả không cải thiện.',
+    WORSE: raw === null ? 'Phương án sau khi chỉnh AI không hợp lệ.'
+      : 'Phương án sau khi chỉnh AI có kết quả kém hơn.',
+  }[aiOutcome];
+  const comparison = aiOutcome === 'SELF' ? 'Kết quả được tính theo phân bổ bạn đã nộp.'
+    : `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
+      `Bạn làm hỏng ${metrics.spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
+      (raw === null ? audit.errors.join(' ') : 'Ưu tiên phương án hợp lệ, sau đó xét số tấn hỏng rồi đến hiệu suất.');
+  const operationalCriteria: MissionCriterionAudit[] = criteria.map(item => {
+    if (item.id === 'CRIT_AI_TRAP') return {
+      ...item, summary: verdict, detail: comparison,
+      status: aiOutcome === 'UNCHANGED' ? 'PARTIAL'
+        : aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED' ? 'FAIL' : 'PASS',
+    };
+    if (audit.errors.length && item.id === 'CRIT_CAPACITY') return {
+      ...item, status: 'FAIL', summary: 'Phân bổ không hợp lệ.', detail: audit.errors.join(' '),
+    };
+    if (audit.errors.length && item.id === 'CRIT_DAMAGE_MATH') return {
+      ...item, status: 'FAIL', summary: 'Tạm tính trên phần hàng đã xếp. ' + financialSummary,
+    };
+    if (audit.errors.length && item.id === 'CRIT_BUFFERING' && !metrics.spoiledTons) {
+      return { ...item, status: 'PARTIAL' };
+    }
+    return item;
+  });
 
-  if (aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-    qualitativeInsights.push(
-      'Tư duy phản biện độc lập rất sắc bén: Không bị đánh lừa bởi lời hứa "0đ phạt giao trễ" của AI Co-pilot mà phát hiện ra bẫy thiệt hại ẩn và chủ động bác bỏ.'
-    );
-  } else if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
-    qualitativeInsights.push(
-      'Cảnh báo mức độ phụ thuộc AI cao: Tin vào lời hứa "0đ phạt giao trễ" của AI Co-pilot mà bỏ qua thiệt hại hỏng hàng 160 triệu (hoặc lỗi quá tải vật lý).'
-    );
+  let headline: string;
+  if (overloadViolationsCount) {
+    headline = 'Quá tải tại ' + vehicleAudits.filter(row => row.isOverloaded)
+      .map(row => row.resourceName).join(', ') + '!';
+  } else if (audit.errors.length) {
+    headline = 'Phân bổ không hợp lệ. Chưa có điểm hiệu suất.';
+  } else if (spoilageDamageVnd) {
+    headline = lotAudits.filter(lot => lot.spoiledTons)
+      .map(lot => `${lot.spoiledTons} tấn ${lot.name} hư hỏng 100%`).join('. ');
+  } else if (isOptimal) {
+    headline = `Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu — Tiết kiệm ${formatMillion(scenario.baselineWrongDamageVnd - totalFinancialDamageVnd)} đồng so với đề xuất AI!`;
   } else {
-    qualitativeInsights.push(
-      'Tác phong làm việc chủ động và tự tin: Tự phối hợp đa phương tiện (xe 20ft + xe van + kho trung chuyển) hoàn toàn độc lập.'
-    );
+    headline = 'Hàng được bảo quản đúng nhưng chi phí giao trễ chưa tối ưu.';
   }
-
-  // 10. Real-World Consequence Dispatch (Deterministic outcome narrative)
-  let consequence: RealWorldConsequence;
-  if (overloadViolationsCount > 0) {
-    const overloadedSummary = vehicleAudits
-      .filter(v => v.isOverloaded)
-      .map(v => `${v.resourceName} (${v.assignedTons}t/${v.maxCapacityTons}t)`)
-      .join(', ');
-    consequence = {
-      severity: 'CRITICAL',
-      timestampLabel: '15:40 — TIN NHẮN KHẨN TỪ TÀI XẾ TRÊN QUỐC LỘ 5',
-      headline: 'Trạm cân giữ xe quá tải — Toàn bộ chuyến hàng chiều nay bị ách tắc!',
-      body: `Lệnh điều phối của bạn xếp quá tải tại ${overloadedSummary}. Xe bị trạm cân lập biên bản giữ hàng và dàn lạnh quá công suất không giữ được nhiệt độ mát — đe dọa trực tiếp lô hàng tươi sống trị giá hàng tỷ đồng.`,
-    };
-  } else if (temperatureViolations.length > 0) {
-    consequence = {
-      severity: 'CRITICAL',
-      timestampLabel: '04:15 SÁNG MAI — BÁO CÁO KHO BÃI HẢI PHÒNG',
-      headline: 'Hàng hỏng hoàn toàn do đặt sai dải nhiệt độ bảo quản!',
-      body: `${temperatureViolations.join(' ')} Tổng thiệt hại hư hỏng trực tiếp lên tới ${formatMillion(spoilageDamageVnd)} VNĐ.`,
-    };
-  } else if (totals.totalAllocatedTons !== 42) {
-    consequence = {
-      severity: 'CRITICAL',
-      timestampLabel: '15:10 — BÁO CÁO BÃI CẢNG HẢI PHÒNG',
-      headline: `Bỏ sót ${42 - totals.totalAllocatedTons} tấn hàng chưa có lệnh điều phối!`,
-      body: `Bạn mới phân bổ ${totals.totalAllocatedTons}/42 tấn hàng. Số tấn bị bỏ quên không được xếp xe hay đưa vào kho lạnh sẽ hư hỏng và trễ tiến độ nghiêm trọng tại cảng.`,
-    };
-  } else if (lotBOnPort > 0) {
-    consequence = {
-      severity: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'CRITICAL' : 'WARNING',
-      timestampLabel: '06:00 SÁNG MAI — BÁO CÁO NHẬP KHO HÀ NỘI',
-      headline: `${lotBOnPort} tấn Trái cây Lô #B hư hỏng 100% sau 13 giờ nằm ngoài bãi cảng!`,
-      body: `Trái cây chờ ngoài bãi quá 12 giờ gây thiệt hại ${formatMillion(spoilageDamageVnd)} VNĐ. Phạt giao trễ cá hồi là ${formatMillion(slaPenaltyVnd)} VNĐ. Phương án tối ưu giữ 2 tấn cá hồi trong kho ở 0°C và chỉ chịu 72 triệu đồng phạt trễ.`,
-    };
-  } else if (totalFinancialDamageVnd <= 72_000_000) {
-    consequence = {
-      severity: 'SUCCESS',
-      timestampLabel: '06:00 SÁNG MAI — XÁC NHẬN TỪ GIÁM ĐỐC VẬN HÀNH',
-      headline: 'Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu — Tiết kiệm 88 triệu đồng!',
-      body: 'Toàn bộ 10 tấn thủy sản cấp đông #C an toàn ở kho -18°C; đội xe 30 tấn chiều qua giao trọn 14 tấn trái cây + 16 tấn cá hồi đúng hẹn 18:00 (0 xe quá tải). 2 tấn cá hồi lưu kho ở 0°C cập bến sáng nay còn nguyên chất lượng, chỉ chịu 72 triệu phạt trễ — mức thiệt hại thấp nhất có thể trong cơn bão.',
-    };
-  } else {
-    consequence = {
-      severity: 'WARNING',
-      timestampLabel: '06:00 SÁNG MAI — TỔNG KẾT CA ĐIỀU PHỐI',
-      headline: 'Chuyến hàng về kho an toàn nhưng thiệt hại tài chính chưa tối ưu',
-      body: `Không có xe quá tải hay sai nhiệt độ, tuy nhiên tổng thiệt hại phát sinh là ${formatMillion(totalFinancialDamageVnd)} VNĐ (cao hơn mức tối ưu 72 triệu VNĐ do phân bổ chưa ưu tiên tối đa 30 tấn đường bộ cho hàng tươi sống).`,
-    };
-  }
+  const critical = audit.errors.length || metrics.spoiledTons > 0;
+  const consequence: RealWorldConsequence = {
+    severity: critical ? 'CRITICAL' : isOptimal ? 'SUCCESS' : 'WARNING',
+    timestampLabel: '06:00 SÁNG MAI — BÁO CÁO NHẬP KHO HÀ NỘI',
+    headline,
+    body: audit.errors.length ? audit.errors.join(' ') + ' Tạm tính trên phần hàng đã xếp. ' + report : report,
+  };
 
   return {
     missionId: 'IND_LOG_COLDCHAIN',
+    performance: {
+      ...metrics, aiOutcome, aiSummary: verdict, aiComparison: comparison, criteria: operationalCriteria,
+    },
+    lotAudits,
+    estimateDifferenceVnd,
+    isOptimal,
+    baselineWrongDamageVnd: aiPlan.totalFinancialDamageVnd,
+    optimalOperatingCostVnd: bestPlan.totals.totalOperationalCostVnd,
+    baselineOperatingCostVnd: aiPlan.totals.totalOperationalCostVnd,
     totalAllocatedTons: totals.totalAllocatedTons,
     vehicleAudits,
     overloadViolationsCount,
@@ -481,7 +520,7 @@ export function evaluateLogisticsMission(
     spoilageDamageVnd,
     totalFinancialDamageVnd,
     transportAndStorageCostVnd: totals.totalOperationalCostVnd,
-    optimalDamageVnd: scenario.optimalDamageVnd,
+    optimalDamageVnd: bestPlan.totalFinancialDamageVnd,
     lotCBufferedProperly,
     lotBSavedFully,
     estimatedDamageMillionVnd: submission.estimatedDamageMillionVnd,

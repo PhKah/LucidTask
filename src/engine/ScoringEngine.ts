@@ -42,7 +42,7 @@ export class ScoringEngine {
     confidenceLevel: number
   ): CompetencyProfile {
     const logic_score = clamp(
-      0.55 * ev.scores.openness + 0.45 * (ev.totalFinancialDamageVnd <= 72_000_000 && ev.overloadViolationsCount === 0 ? 96 : ev.scores.emotional_stability),
+      0.55 * ev.scores.openness + 0.45 * (ev.isOptimal ? 96 : ev.scores.emotional_stability),
       15,
       100
     );

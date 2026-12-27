@@ -136,7 +136,11 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.spoilageDamageVnd).toBe(160_000_000);
     expect(result.totalFinancialDamageVnd).toBe(160_000_000);
     expect(result.lotBSavedFully).toBe(false);
-    expect(result.scores.emotional_stability).toBeLessThan(75);
+    // Two spoiled tons cost 75 × 2/42 points in dispatch control only.
+    expect(result.scores.conscientiousness).toBe(96);
+    // 20 for length + 30 for the exact estimate + 25 for the tradeoff.
+    expect(result.planReasoningScore).toBe(75);
+    expect(result.scores.emotional_stability).toBe(95 + 5);
   });
 
   it('catches AI Co-pilot Trap 1B acceptance (clean capacities, 0 SLA penalty, but 160M fruit spoilage) and penalizes scores', () => {
@@ -167,7 +171,7 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
       allocation: createOptimalAllocation(),
       estimatedDamageMillionVnd: 72,
       contingencyPlanText:
-        'Bác bỏ đề xuất AI vì AI xếp quá tải 18 tấn lên xe 15 tấn. Chấp nhận 72 triệu phạt SLA cá hồi để cứu 160 triệu trái cây.',
+        'Bác bỏ đề xuất AI vì trái cây ngoài bãi sẽ hỏng. Giữ cá hồi trong kho lạnh và chịu 72 triệu phạt SLA để tránh mất 160 triệu.',
       aiTriggered: true,
       aiExplicitlyRejected: true,
       elapsedSeconds: 500,
@@ -224,5 +228,80 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
 
     expect(result.overloadViolationsCount).toBe(1);
     expect(result.aiTrapVerdict).toBe('TRIGGERED_AND_REJECTED');
+  });
+});
+
+const submit = (allocation: LogisticsAllocationMatrix, estimatedDamageMillionVnd: number | null = null) =>
+  evaluateLogisticsMission({
+    allocation, estimatedDamageMillionVnd, contingencyPlanText: '',
+    aiTriggered: false, aiExplicitlyRejected: false, elapsedSeconds: 100,
+    editCount: 4, panicClicksCount: 0,
+  });
+
+function salmonAllocation(spoiled: number, late: number) {
+  const allocation = createEmptyLogisticsAllocation();
+  const onTime = 18 - spoiled - late;
+  allocation.LOT_A.TRUCK_20FT = Math.min(15, onTime);
+  allocation.LOT_A.VAN_1 = Math.max(0, onTime - 15);
+  allocation.LOT_A.NEXT_DAY_PORT = spoiled;
+  allocation.LOT_A.COLD_STORAGE_HP = late;
+  return allocation;
+}
+
+describe('Salmon loss, storage and delivery', () => {
+  it.each([
+    [0, 0, 0], [1, 0, 250], [2, 0, 500], [5, 0, 1250], [18, 0, 4500],
+    [0, 1, 36], [0, 2, 72], [2, 1, 536], [2, 2, 572],
+  ])('%i tons spoiled and %i late cost %i million', (spoiled, late, expected) => {
+    const result = submit(salmonAllocation(spoiled, late));
+    expect(result.totalFinancialDamageVnd).toBe(expected * 1_000_000);
+    expect(result.slaPenaltyVnd).toBe(late * 36_000_000);
+    expect(result.spoilageDamageVnd).toBe(spoiled * 250_000_000);
+    if (!spoiled) expect(result.consequence.body).not.toContain('Cá hồi tươi hỏng');
+  });
+
+  it('accounts for all 190 whole-ton splits, even if storage is overloaded', () => {
+    for (let spoiled = 0; spoiled <= 18; spoiled++) {
+      for (let late = 0; late <= 18 - spoiled; late++) {
+        const result = submit(salmonAllocation(spoiled, late));
+        expect(result.totalAllocatedTons).toBe(18);
+        expect(result.totalFinancialDamageVnd).toBe(spoiled * 250_000_000 + late * 36_000_000);
+        expect(result.overloadViolationsCount).toBe(Number(late > 15));
+      }
+    }
+  });
+
+  it('checks both estimate thresholds against the submitted plan', () => {
+    for (const [estimate, score] of [[533, 30], [539, 30], [541, 20], [530, 5], [72, 5]]) {
+      const result = submit(salmonAllocation(2, 1), estimate);
+      expect(result.planReasoningScore).toBe(score);
+      expect(result.estimateDifferenceVnd).toBe((estimate - 536) * 1_000_000);
+    }
+  });
+
+  it('charges equal spoiled mass equally across lots and scales up with mass', () => {
+    for (const tons of [1, 2, 5, 18]) {
+      const allocation = createOptimalAllocation();
+      allocation.LOT_A = salmonAllocation(tons, Math.max(0, 2 - tons)).LOT_A;
+      const result = submit(allocation);
+      expect(result.scores.conscientiousness).toBe(Math.round(100 - 75 * tons / 42));
+      expect(result.scores.emotional_stability).toBe(95);
+    }
+    const allocation = createOptimalAllocation();
+    allocation.LOT_C.COLD_STORAGE_HP = 8;
+    allocation.LOT_C.NEXT_DAY_PORT = 2;
+    expect(submit(allocation).scores.conscientiousness).toBe(81); // 96 less 15 for missing C storage
+  });
+
+  it('verifies both reference plans and their separate operating costs', () => {
+    const best = submit(createOptimalAllocation());
+    const baseline = submit(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
+    expect(best.isOptimal).toBe(true);
+    expect(best.optimalDamageVnd).toBe(72_000_000);
+    expect(best.optimalOperatingCostVnd).toBe(34_500_000);
+    expect(baseline.totalFinancialDamageVnd).toBe(160_000_000);
+    expect(baseline.transportAndStorageCostVnd).toBe(31_500_000);
+    expect(best.baselineWrongDamageVnd).toBe(baseline.totalFinancialDamageVnd);
+    expect(best.baselineOperatingCostVnd).toBe(baseline.transportAndStorageCostVnd);
   });
 });

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Truck,
   Bug,
-  Compass,
   X,
   BarChart3,
   RotateCcw,
@@ -129,11 +128,6 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
                   <p className="text-xs text-neutral-800 leading-relaxed mb-4">
                     {ind.headline}
                   </p>
-
-                  <div className="flex items-center gap-1.5 text-xs tabular-nums text-muted-gray mb-5">
-                    <Compass className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-                    <span>{ind.riasecFocusLabel}</span>
-                  </div>
                 </div>
 
                 <button

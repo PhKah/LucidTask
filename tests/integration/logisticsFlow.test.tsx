@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import LogisticsDispatchBoard from '../../src/components/missions/LogisticsDispatchBoard';
+import MissionDebrief from '../../src/components/missions/MissionDebrief';
+import { evaluateLogisticsMission } from '../../src/engine/MissionEvaluators';
+import { LOGISTICS_COLDCHAIN_SCENARIO } from '../../src/registry/logistics_coldchain/scenario';
 import App from '../../src/App';
 import { telemetryBus } from '../../src/engine/TelemetryBus';
 
@@ -88,8 +92,11 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
       /Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu/i
     );
+    expect(screen.getByTestId('logistics-performance')).toHaveTextContent('100 / 100');
+    expect(screen.getByText(/Giao đúng hạn 40\/42 tấn/)).toHaveTextContent('95,2%');
     expect(screen.getByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).toBeInTheDocument();
     expect(screen.getAllByText(/72\.000\.000đ/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Tổng chi phí 106\.500\.000đ/)).toHaveLength(2);
     expect(screen.getByText(/Khớp chuẩn!/i)).toBeInTheDocument();
 
     // Verify 8-hour reflection emits telemetry and celebrates early career exclusion on EXHAUSTED
@@ -164,5 +171,58 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
     expect(screen.getByTestId('truck-slot-VAN_1')).toHaveAttribute('data-violation', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(/QUÁ TẢI \+1 TẤN/i);
+
+    fireEvent.click(screen.getByTestId('cargo-lot-LOT_C'));
+    fireEvent.click(screen.getByTestId('truck-slot-VAN_1'));
+    expect(screen.getByRole('alert')).toHaveTextContent('QUÁ TẢI +2 TẤN');
+    expect(screen.getByRole('alert')).toHaveTextContent('Thủy sản đông sâu cần -18°C trở xuống');
   });
+});
+
+it('shows edited AI losses for every lot even with overloaded storage', () => {
+  const allocation = structuredClone(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
+  allocation.LOT_A.TRUCK_20FT = 6;
+  allocation.LOT_A.NEXT_DAY_PORT = 2;
+  allocation.LOT_A.COLD_STORAGE_HP = 7;
+  allocation.LOT_C.COLD_STORAGE_HP = 9;
+  allocation.LOT_C.TRUCK_20FT = 1;
+  const evaluation = evaluateLogisticsMission({
+    allocation, estimatedDamageMillionVnd: 1030, contingencyPlanText: 'Điều chỉnh phân bổ',
+    aiTriggered: true, aiExplicitlyRejected: false, elapsedSeconds: 120, editCount: 8, panicClicksCount: 0,
+  });
+  expect(evaluation.aiTrapVerdict).toBe('TRIGGERED_AND_REJECTED');
+  render(<MissionDebrief evaluation={evaluation} onProceedToMatching={() => {}} onRetryMission={() => {}} />);
+  expect(screen.getByText('Không hợp lệ')).toBeInTheDocument();
+  const report = screen.getByTestId('consequence-dispatch-card');
+  expect(report).toHaveTextContent('Cá hồi tươi hỏng 2 tấn');
+  expect(report).toHaveTextContent('500 triệu đồng');
+  expect(report).toHaveTextContent('Trái cây nhiệt đới hỏng 2 tấn');
+  expect(report).toHaveTextContent('Thủy sản đông sâu hỏng 1 tấn');
+  expect(report).toHaveTextContent('252 triệu đồng');
+  expect(report).toHaveTextContent('1032 triệu đồng');
+  expect(screen.getByText('1.032.000.000đ')).toBeInTheDocument();
+  expect(screen.getByText(/Thấp hơn thực tế 2.000.000đ/)).toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /Xe tải lạnh 20ft/ })).toHaveTextContent(/Đúng tải.*Thủy sản đông sâu hỏng/);
+  expect(screen.getByRole('row', { name: /Kho lạnh Hải Phòng/ })).toHaveTextContent(/16 tấn.*QUÁ TẢI/);
+  expect(screen.queryByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).not.toBeInTheDocument();
+  expect(screen.getAllByText(/Đề xuất AI.*160 triệu.*1032 triệu/).length).toBeGreaterThan(0);
+});
+
+it('audits the latest partial allocation on timeout without an official score', () => {
+  vi.useFakeTimers();
+  try {
+    const submit = vi.fn();
+    render(<LogisticsDispatchBoard scenario={LOGISTICS_COLDCHAIN_SCENARIO} onSubmit={submit} />);
+    act(() => vi.advanceTimersByTime(599500));
+    fireEvent.click(screen.getByRole('button', { name: '+1t' }));
+    fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
+    act(() => vi.advanceTimersByTime(500));
+    expect(submit).toHaveBeenCalledTimes(1);
+    const result = evaluateLogisticsMission(submit.mock.calls[0][0]);
+    expect(result.totalAllocatedTons).toBe(1);
+    expect(result.performance.score).toBeNull();
+    expect(result.performance.errors).toHaveLength(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });

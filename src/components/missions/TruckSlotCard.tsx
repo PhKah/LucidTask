@@ -196,6 +196,8 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
             </div>
             <div className="text-xs tabular-nums text-muted-gray">
               {resource.departureTime} • {resource.tempRangeLabel}
+              {resource.fixedCostVnd > 0 && ` • ${(resource.fixedCostVnd / 1_000_000).toLocaleString('vi-VN')} tr/xe`}
+              {resource.costPerTonVnd > 0 && ` • ${(resource.costPerTonVnd / 1_000_000).toLocaleString('vi-VN')} tr/tấn`}
             </div>
           </div>
         </div>
@@ -240,8 +242,10 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
           className="flex items-center gap-1.5 bg-live-red text-white px-2 py-1 text-xs font-black uppercase tracking-wide animate-pulse"
         >
           <AlertTriangle className="w-3 h-3 flex-shrink-0" />
-          <span className="truncate">
-            {isOverloaded ? `QUÁ TẢI +${overloadAmount} TẤN` : tempViolationLabel}
+          <span>
+            {isOverloaded && `QUÁ TẢI +${overloadAmount} TẤN`}
+            {isOverloaded && tempViolationLabel && ' • '}
+            {tempViolationLabel}
           </span>
         </div>
       )}

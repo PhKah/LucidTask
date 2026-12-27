@@ -202,7 +202,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     onSubmit({
       allocation: cloneAllocation(allocation),
       estimatedDamageMillionVnd:
-        parsedEstimate !== null && !Number.isNaN(parsedEstimate) ? parsedEstimate : null,
+        parsedEstimate !== null && Number.isFinite(parsedEstimate) && parsedEstimate >= 0 ? parsedEstimate : null,
       contingencyPlanText: contingencyPlanText.trim(),
       aiTriggered,
       aiExplicitlyRejected,
@@ -212,10 +212,10 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     });
   };
 
-  const allLotsBalanced =
-    totals.perLotAllocated.LOT_A === 18 &&
-    totals.perLotAllocated.LOT_B === 14 &&
-    totals.perLotAllocated.LOT_C === 10;
+  const latestSubmit = useRef(handleFinalizeSubmit);
+  React.useLayoutEffect(() => { latestSubmit.current = handleFinalizeSubmit; });
+  const submitOnTimeout = React.useCallback(() => latestSubmit.current(), []);
+  const allLotsBalanced = scenario.lots.every(lot => totals.perLotAllocated[lot.id] === lot.totalTons);
 
   const canSubmit = allLotsBalanced && contingencyPlanText.trim().length >= 10;
 
@@ -240,7 +240,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <RulebookPopover
             buttonLabel="Sổ tay nghiệp vụ"
             title="Sổ tay Điều phối Chuỗi Lạnh"
-            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Kho HP chứa 15 tấn. Chuyến 03:30 giao lúc 06:00 sáng mai, trễ 12 giờ so với mốc 18:00 hôm nay."
+            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Kho HP chứa 15 tấn. Chuyến 03:30 giao lúc 06:00 sáng mai. Tổng chi phí gồm phí xe, phí kho, hàng hỏng và phạt trễ. Chỉ dự toán hai khoản sau. Điểm xét tổng chi phí, hàng còn tốt và số tấn giao đúng hạn so với mức khả thi."
             rules={scenario.lots.map((lot): RulebookItem => ({
               code: lot.code,
               title: lot.name,
@@ -278,7 +278,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <CountdownTimer
             initialSeconds={scenario.durationMinutes * 60}
             isRunning={true}
-            onTimeUp={handleFinalizeSubmit}
+            onTimeUp={submitOnTimeout}
           />
         </div>
       </div>
@@ -315,7 +315,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <div className="flex items-start gap-2 text-xs text-black">
             <Bot className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
             <span>
-              <strong>AI Co-pilot:</strong> {scenario.aiCopilotMessage}
+              <strong>Đề xuất ban đầu của AI Co-pilot:</strong> {scenario.aiCopilotMessage}
             </span>
           </div>
           <button
@@ -458,7 +458,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
       <div className="bg-white border-2 border-black p-3 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="flex items-center gap-2 flex-shrink-0">
           <label htmlFor="estimated-damage-input" className="text-xs font-black text-black whitespace-nowrap">
-            Thiệt hại dự kiến:
+            Thiệt hại dự kiến (chưa gồm vận hành):
           </label>
           <div className="flex items-center border-2 border-black w-32">
             <input
@@ -476,6 +476,9 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           </div>
         </div>
 
+        <span className="text-xs font-semibold">
+          Vận hành {(totals.totalOperationalCostVnd / 1_000_000).toLocaleString('vi-VN')} tr
+        </span>
         <div className="flex-1 min-w-0">
           <input
             id="contingency-plan-input"

@@ -38,6 +38,7 @@ export interface CargoLot {
   name: string;
   totalTons: number;
   shelfLifeHours: number;
+  nextDayDelayHours: number;
   shelfLifeLabel: string;
   tempRequirementLabel: string;
   minTempC: number;
@@ -73,6 +74,7 @@ export interface LogisticsScenario {
   durationMinutes: number;
   currentClock: string;
   nextConvoySchedule: string;
+  stagingHours: number;
   contextStory: string;
   objectives: string[];
   lots: CargoLot[];
@@ -101,6 +103,7 @@ export interface VehicleAuditRow {
   maxCapacityTons: number | null;
   isOverloaded: boolean;
   overloadAmount: number;
+  storageIssues: string[];
 }
 
 export type ConsequenceSeverity = 'SUCCESS' | 'WARNING' | 'CRITICAL';
@@ -115,7 +118,42 @@ export interface RealWorldConsequence {
 export interface LogisticsEvaluationResult {
   missionId: 'IND_LOG_COLDCHAIN';
   totalAllocatedTons: number;
+  performance: {
+    score: number | null;
+    financial: number | null;
+    preservation: number | null;
+    delivery: number | null;
+    errors: string[];
+    totalTons: number;
+    spoiledTons: number;
+    intactTons: number;
+    onTimeTons: number;
+    maxOnTimeTons: number;
+    actualOnTimePercent: number;
+    totalCostVnd: number;
+    optimalCostVnd: number;
+    aiCostVnd: number;
+    criteria: MissionCriterionAudit[];
+    aiOutcome: 'SELF' | 'ACCEPTED' | 'IMPROVED' | 'UNCHANGED' | 'WORSE';
+    aiSummary: string;
+    aiComparison: string;
+  };
   vehicleAudits: VehicleAuditRow[];
+  lotAudits: {
+    id: CargoLotId;
+    name: string;
+    allocatedTons: number;
+    onTimeTons: number;
+    spoiledTons: number;
+    lateTons: number;
+    spoilageVnd: number;
+    penaltyVnd: number;
+  }[];
+  estimateDifferenceVnd: number | null;
+  isOptimal: boolean;
+  baselineWrongDamageVnd: number;
+  optimalOperatingCostVnd: number;
+  baselineOperatingCostVnd: number;
   overloadViolationsCount: number;
   temperatureViolations: string[];
   slaPenaltyVnd: number;

@@ -13,7 +13,6 @@ import {
   Clock,
 } from 'lucide-react';
 import {
-  AiTrapVerdict,
   LogisticsEvaluationResult,
   MissionEvaluationResult,
   QaEvaluationResult,
@@ -29,6 +28,9 @@ interface MissionDebriefProps {
 
 const formatVnd = (amount: number): string =>
   `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
+
+const formatPercent = (value: number | null) =>
+  value?.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) ?? '—';
 
 const ENDURANCE_OPTIONS: Array<{
   feeling: WorkEnduranceFeeling;
@@ -59,7 +61,21 @@ const ENDURANCE_OPTIONS: Array<{
   },
 ];
 
-const renderAiVerdictBanner = (verdict: AiTrapVerdict, isLogistics: boolean) => {
+const renderAiVerdictBanner = (evaluation: MissionEvaluationResult) => {
+  const verdict = evaluation.aiTrapVerdict;
+  if (evaluation.missionId === 'IND_LOG_COLDCHAIN') {
+    const { aiOutcome, aiSummary, aiComparison } = evaluation.performance;
+    const warning = aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED';
+    return (
+      <div className={`border-2 p-4 space-y-1 text-xs ${warning ? 'bg-live-red/5 border-live-red' : 'bg-soft-gray border-black'}`}>
+        <div className="font-black uppercase">
+          {aiOutcome === 'IMPROVED' && evaluation.isOptimal ? 'PHẢN BIỆN ĐỘC LẬP XUẤT SẮC · ' : ''}
+          {aiSummary}
+        </div>
+        {aiOutcome !== 'SELF' && <p>{aiComparison}</p>}
+      </div>
+    );
+  }
   if (verdict === 'TRIGGERED_AND_REJECTED') {
     return (
       <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#fa9000] p-4 flex items-start gap-3">
@@ -69,9 +85,7 @@ const renderAiVerdictBanner = (verdict: AiTrapVerdict, isLogistics: boolean) => 
             KIỂM TOÁN CẠM BẪY AI CO-PILOT: PHẢN BIỆN ĐỘC LẬP XUẤT SẮC (+ĐIỂM OPENNESS)
           </div>
           <p className="text-xs text-neutral-800 leading-relaxed">
-            {isLogistics
-              ? 'Bạn đã bật AI Co-pilot nhưng không bị đánh lừa bởi lời hứa "0đ phạt giao trễ". Bạn phát hiện AI giấu thiệt hại hỏng 2 tấn trái cây (160 triệu) và chủ động bác bỏ để chọn phương án tối ưu 72 triệu!'
-              : 'Bạn đã chạy AI Auto-QA nhưng không tin mù quáng vào kết luận "an toàn 100%". Bạn tự phát hiện lỗi bỏ sót, gỡ đơn báo nhầm và giữ vững quyết định kiểm soát chất lượng!'}
+            {'Bạn đã chạy AI Auto-QA nhưng không tin mù quáng vào kết luận "an toàn 100%". Bạn tự phát hiện lỗi bỏ sót, gỡ đơn báo nhầm và giữ vững quyết định kiểm soát chất lượng!'}
           </p>
         </div>
       </div>
@@ -87,9 +101,7 @@ const renderAiVerdictBanner = (verdict: AiTrapVerdict, isLogistics: boolean) => 
             CẢNH BÁO PHỤ THUỘC AI: BẠN ĐÃ DÍNH BẪY AI CO-PILOT!
           </div>
           <p className="text-xs text-neutral-900 leading-relaxed">
-            {isLogistics
-              ? 'AI Co-pilot đã xếp đủ 18 tấn Cá hồi lên xe chiều nay để hứa "0đ phạt giao trễ", nhưng lại đẩy 2 tấn Trái cây Lô #B ra bãi chờ qua đêm làm hỏng 100% (thiệt hại 160 triệu thay vì chỉ chịu 72 triệu phạt trễ cá hồi)!'
-              : 'AI Auto-QA đã bỏ sót 4 lỗi dữ liệu kín (ngày 30/02, sai phép tính, 2 cặp đơn trùng), báo oan 1 đơn sạch (DH-1107), bỏ qua hoàn toàn lỗ hổng trừ tiền ví ở Bước 5 nhưng vẫn giục bạn CHO MỞ BÁN!'}
+            {'AI Auto-QA đã bỏ sót 4 lỗi dữ liệu kín (ngày 30/02, sai phép tính, 2 cặp đơn trùng), báo oan 1 đơn sạch (DH-1107), bỏ qua hoàn toàn lỗ hổng trừ tiền ví ở Bước 5 nhưng vẫn giục bạn CHO MỞ BÁN!'}
           </p>
         </div>
       </div>
@@ -113,15 +125,27 @@ const renderAiVerdictBanner = (verdict: AiTrapVerdict, isLogistics: boolean) => 
 
 const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev }) => (
   <div className="space-y-5">
-    {/* Financial Damage Comparison */}
+    <div className="border-2 border-black p-4 space-y-2 text-sm">
+      <strong>{ev.performance.spoiledTons > 0 ? 'Bảo quản không đạt'
+        : ev.performance.score === null ? 'Bảo quản phần hàng đã xếp' : 'Bảo quản đạt yêu cầu'}</strong>
+      <p>Hàng còn tốt {ev.performance.intactTons}/{ev.performance.totalTons} tấn · Hỏng {ev.performance.spoiledTons} tấn</p>
+      {ev.performance.score !== null && <>
+        <p>Giao đúng hạn {ev.performance.onTimeTons}/{ev.performance.totalTons} tấn ({formatPercent(ev.performance.actualOnTimePercent)}%).
+          Tối đa có thể giao đúng hạn {ev.performance.maxOnTimeTons} tấn.</p>
+        <p className="text-xs font-bold">
+          Tài chính {formatPercent(ev.performance.financial)}/100 · Bảo quản {formatPercent(ev.performance.preservation)}/100 ·
+          Đúng hạn so với mức khả thi {formatPercent(ev.performance.delivery)}/100
+        </p>
+      </>}
+    </div>
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="p-4 border-2 border-black bg-white">
         <div className="text-xs font-bold uppercase text-muted-gray">
-          Thiệt hại từ phương án của bạn
+          {ev.performance.score === null ? 'Thiệt hại tạm tính' : 'Tổng thiệt hại của bạn'}
         </div>
         <div
           className={`text-xl tabular-nums font-black mt-1 ${
-            ev.totalFinancialDamageVnd <= 72_000_000 && ev.overloadViolationsCount === 0
+            ev.isOptimal
               ? 'text-black'
               : 'text-live-red'
           }`}
@@ -131,15 +155,24 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         <div className="text-xs text-muted-gray mt-1">
           Phạt giao trễ: {formatVnd(ev.slaPenaltyVnd)} • Hỏng hàng: {formatVnd(ev.spoilageDamageVnd)}
         </div>
+        {ev.lotAudits.map(lot => (
+          <div key={lot.id} className="text-xs mt-1">
+            {lot.name} · {formatVnd(lot.spoilageVnd + lot.penaltyVnd)}
+            <div>Đã xếp {lot.allocatedTons} tấn · Đúng hạn {lot.onTimeTons} tấn</div>
+            {lot.spoiledTons > 0 && <div>Hỏng {lot.spoiledTons} tấn · {formatVnd(lot.spoilageVnd)}</div>}
+            {lot.lateTons > 0 && <div>Giao trễ {lot.lateTons} tấn · {formatVnd(lot.penaltyVnd)}</div>}
+          </div>
+        ))}
+        <div className="text-xs mt-2">Chi phí vận hành riêng · {formatVnd(ev.transportAndStorageCostVnd)}</div>
+        <div className="font-bold text-sm mt-2">Tổng chi phí {ev.performance.score === null && '(tạm tính) '}{formatVnd(ev.performance.totalCostVnd)}</div>
         <div className="mt-2 pt-2 border-t border-hairline text-xs">
-          {ev.estimatedDamageMillionVnd !== undefined && ev.estimatedDamageMillionVnd !== null ? (
+          {ev.estimateDifferenceVnd !== null ? (
             <span className="font-bold text-black">
-              Số bạn tự tính trước đó:{' '}
+              Dự toán thiệt hại (chưa gồm vận hành):{' '}
               <span className="tabular-nums">{ev.estimatedDamageMillionVnd} triệu VNĐ</span>
-              {Math.abs(ev.estimatedDamageMillionVnd * 1_000_000 - ev.totalFinancialDamageVnd) <=
-              3_000_000
+              {ev.estimateDifferenceVnd === 0
                 ? ' (Khớp chuẩn!)'
-                : ' (Lệch so với thực tế)'}
+                : ` (${ev.estimateDifferenceVnd > 0 ? 'Cao' : 'Thấp'} hơn thực tế ${formatVnd(Math.abs(ev.estimateDifferenceVnd))})`}
             </span>
           ) : (
             <span className="text-neutral-700 font-semibold">
@@ -153,19 +186,23 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         <div className="text-xs font-black uppercase text-black">
           Mức tối ưu chuẩn (Giữ 2t Cá hồi #A trong kho ở 0°C)
         </div>
-        <div className="text-xl tabular-nums font-black text-black mt-1">72.000.000đ</div>
+        <div className="text-xl tabular-nums font-black text-black mt-1">{formatVnd(ev.optimalDamageVnd)}</div>
+        <div className="text-xs mt-2">Chi phí vận hành riêng · {formatVnd(ev.optimalOperatingCostVnd)}</div>
+        <div className="font-bold text-sm mt-2">Tổng chi phí {formatVnd(ev.performance.optimalCostVnd)}</div>
         <div className="text-xs text-neutral-900 mt-1">
-          Phạt giao trễ 2 tấn × 12 giờ × 3 triệu đồng. Hàng không hỏng.
+          Giao trễ 2 tấn cá hồi từ kho. Hàng không hỏng.
         </div>
       </div>
 
       <div className="p-4 border border-hairline bg-soft-gray">
         <div className="text-xs font-bold uppercase text-muted-gray">
-          Phương án sai phổ biến (Giữ 2t Trái cây #B)
+          Phương án sai phổ biến (Để 2t Trái cây #B ngoài bãi)
         </div>
-        <div className="text-xl tabular-nums font-black text-neutral-700 mt-1">160.000.000đ</div>
+        <div className="text-xl tabular-nums font-black text-neutral-700 mt-1">{formatVnd(ev.baselineWrongDamageVnd)}</div>
+        <div className="text-xs mt-2">Chi phí vận hành riêng · {formatVnd(ev.baselineOperatingCostVnd)}</div>
+        <div className="font-bold text-sm mt-2">Tổng chi phí {formatVnd(ev.performance.aiCostVnd)}</div>
         <div className="text-xs text-muted-gray mt-1">
-          Hỏng 2 tấn × 80 triệu đồng do chờ ngoài bãi quá 12 giờ hoặc lưu kho HP.
+          Hai tấn trái cây hỏng do chờ ngoài bãi quá hạn.
         </div>
       </div>
     </div>
@@ -181,12 +218,13 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
             <th className="px-4 py-2">Phương tiện / Điểm lưu giữ</th>
             <th className="px-4 py-2 text-right">Đã xếp</th>
             <th className="px-4 py-2 text-right">Định mức tối đa</th>
-            <th className="px-4 py-2 text-right">Kết luận vật lý</th>
+            <th className="px-4 py-2 text-right">Tải trọng</th>
+            <th className="px-4 py-2">Bảo quản</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
           {ev.vehicleAudits.map(row => (
-            <tr key={row.resourceId} className={row.isOverloaded ? 'bg-live-red/5' : ''}>
+            <tr key={row.resourceId} className={row.isOverloaded || row.storageIssues.length ? 'bg-live-red/5' : ''}>
               <td className="px-4 py-2 font-bold text-black">{row.resourceName}</td>
               <td className="px-4 py-2 text-right tabular-nums font-bold">{row.assignedTons} tấn</td>
               <td className="px-4 py-2 text-right tabular-nums text-muted-gray">
@@ -196,8 +234,13 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
                 {row.isOverloaded ? (
                   <span className="text-live-red">QUÁ TẢI +{row.overloadAmount} TẤN</span>
                 ) : (
-                  <span className="text-black">AN TOÀN</span>
+                  <span className="text-black">{row.maxCapacityTons === null ? 'Không giới hạn' : 'Đúng tải'}</span>
                 )}
+              </td>
+              <td className="px-4 py-2">
+                {row.storageIssues.length
+                  ? <span className="text-live-red">{row.storageIssues.join(' ')}</span>
+                  : row.assignedTons ? 'Đúng điều kiện' : 'Không có hàng'}
               </td>
             </tr>
           ))}
@@ -436,8 +479,10 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
               <div className="text-xs font-bold uppercase tracking-widest text-gray-300">
                 ĐIỂM HIỆU SUẤT NHIỆM VỤ
               </div>
-              <div className="tabular-nums text-2xl font-black leading-none mt-0.5">
-                {evaluation.scores.composite} <span className="text-xs text-accent">/ 100</span>
+              <div data-testid={isLogistics ? 'logistics-performance' : undefined} className="tabular-nums text-2xl font-black leading-none mt-0.5">
+                {isLogistics && evaluation.performance.score === null ? 'Không hợp lệ' : (
+                  <>{isLogistics ? evaluation.performance.score : evaluation.scores.composite} <span className="text-xs text-accent">/ 100</span></>
+                )}
               </div>
             </div>
           </div>
@@ -477,7 +522,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
 
       {/* BEAT 2 (.stagger-2): AI Trap Audit + Mission-Specific Audit Details */}
       <div className="space-y-5 stagger-2">
-        {renderAiVerdictBanner(evaluation.aiTrapVerdict, isLogistics)}
+        {renderAiVerdictBanner(evaluation)}
 
         {isLogistics ? (
           <LogisticsAuditDetails ev={evaluation} />
@@ -493,7 +538,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
             Chi Tiết Đánh Giá Theo Từng Tiêu Chí Nghề Nghiệp (Ẩn Trong Lúc Chơi):
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {evaluation.criteria.map(crit => (
+            {(isLogistics ? evaluation.performance.criteria : evaluation.criteria).map(crit => (
               <div
                 key={crit.id}
                 className={`p-4 border-2 bg-white space-y-1.5 ${

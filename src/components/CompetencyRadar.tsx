@@ -43,7 +43,7 @@ export const CompetencyRadar: React.FC<CompetencyRadarProps> = ({
 
   const aiBadge =
     ai_trap_verdict === 'TRIGGERED_AND_REJECTED'
-      ? { label: 'PHẢN BIỆN AI XUẤT SẮC', cls: 'bg-emerald-700 text-white' }
+      ? { label: profile.mission_id === 'IND_LOG_COLDCHAIN' ? 'ĐÃ ĐIỀU CHỈNH ĐỀ XUẤT AI' : 'PHẢN BIỆN AI XUẤT SẮC', cls: 'bg-emerald-700 text-white' }
       : ai_trap_verdict === 'TRIGGERED_AND_ACCEPTED'
         ? { label: 'CẢNH BÁO PHỤ THUỘC AI', cls: 'bg-live-red text-white' }
         : { label: 'TỰ CHỦ ĐỘC LẬP 100%', cls: 'bg-black text-accent' };
