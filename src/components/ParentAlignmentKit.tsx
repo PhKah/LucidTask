@@ -69,7 +69,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
   };
 
   const dinnerQuestion1 = isLogistics
-    ? '"Con cảm thấy thế nào khi trực tiếp điều phối 42 tấn hàng container lạnh, tự kiểm soát tải trọng xe 15 tấn/5 tấn và cân nhắc giữa tiền phạt giao trễ và thiệt hại do hỏng hàng? Con có hứng thú với nhịp độ ra quyết định đó không?"'
+    ? '"Con cảm thấy thế nào khi trực tiếp điều phối 42 tấn hàng lạnh? Xe tải lạnh 20ft chở tối đa 15 tấn, mỗi xe Van chở tối đa 5 tấn. Với giới hạn này, con cân nhắc thế nào giữa tiền phạt giao trễ và thiệt hại do hỏng hàng?"'
     : '"Con cảm thấy thế nào khi ngồi rà soát từng dòng trong bảng 15 đơn hàng và bắt lỗi trên sơ đồ luồng thanh toán tiếng Việt? Con thấy thích thú khi săn ra lỗi ẩn hay cảm thấy mệt mỏi?"';
 
   return (
@@ -410,7 +410,7 @@ export const ParentAlignmentKit: React.FC<ParentAlignmentKitProps> = ({
         </div>
 
         <div className="text-xs text-muted-gray border-t border-hairline pt-4 flex flex-col sm:flex-row justify-between items-center gap-2">
-          <span>Hệ thống LucidTask v2.0 — Xác nhận độ tin cậy thực chứng qua Telemetry Bus.</span>
+          <span>LucidTask — Báo cáo kết quả trải nghiệm nghề nghiệp.</span>
           <span className="tabular-nums">Chuẩn IEEE 830 &amp; IEEE 1016</span>
         </div>
       </div>

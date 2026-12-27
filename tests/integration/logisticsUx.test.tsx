@@ -88,7 +88,7 @@ it('separates time and temperature alerts for drag, click, AI, unload and reset'
   }
   assign('B','COLD_STORAGE_HP');
   expect(screen.getByTestId('truck-slot-COLD_STORAGE_HP')).toHaveTextContent('hỏng');
-  click(/Đặt lại/i);
+  click(/Xóa phân bổ/i);
   expect(yard).not.toHaveTextContent('hỏng');
   click(/AI Co-pilot/i);
   expect(yard).toHaveTextContent('13 giờ');
@@ -160,4 +160,88 @@ it('keeps an active attempt when cancelling navigation and rejects incomplete ti
   act(()=>vi.advanceTimersByTime(601000));
   expect(screen.getByText(/chưa được công nhận/)).toBeInTheDocument();
   expect(build).not.toHaveBeenCalled();
+});
+
+const estimate = (value: string) => fireEvent.change(screen.getByLabelText(/Thiệt hại dự kiến/), {target:{value}});
+
+it('validates optional estimates without clearing cargo or explanation', () => {
+  const submit = vi.fn();
+  render(<Board scenario={scenario} onSubmit={submit} />);
+  click(/AI Co-pilot/i);
+  explain('Ưu tiên giao hàng');
+  const button = screen.getByRole('button', {name:/CHỐT LỆNH ĐIỀU PHỐI/});
+  const field = screen.getByLabelText(/Thiệt hại dự kiến/);
+  for (const value of ['NaN','Infinity','123abc','1e900','9007199255','1,2.3','-5']) {
+    fireEvent.input(field,{target:{value},inputType:'insertFromPaste'});
+    expect(field).toHaveAttribute('aria-invalid','true');
+    expect(button).toBeDisabled();
+  }
+  expect(screen.getByText(/không thể nhỏ hơn 0/)).toBeInTheDocument();
+  for (const value of ['72','0','34.5','-5','','31,5']) {
+    estimate(value);
+    if (value !== '-5') {
+      expect(field).toHaveAttribute('aria-invalid','false');
+      expect(button).toBeEnabled();
+    }
+  }
+  fireEvent.click(button);
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({
+    estimatedDamageMillionVnd:31.5, allocation:scenario.aiCopilotTrapAllocation, contingencyPlanText:'Ưu tiên giao hàng',
+  }));
+});
+
+it('explains an invalid estimate on timeout and does not call it blank', () => {
+  vi.useFakeTimers();
+  render(<App />);
+  start();
+  click(/AI Co-pilot/i);
+  explain('Ưu tiên giao hàng');
+  estimate('-5');
+  act(()=>vi.advanceTimersByTime(600000));
+  expect(screen.getByText(/Khi hết giờ, dự toán không hợp lệ/)).toBeInTheDocument();
+  expect(screen.queryByText(/Bạn đã bỏ trống/)).toBeNull();
+  expect(screen.getByText(/Báo cáo kết quả nhiệm vụ/i)).toBeInTheDocument();
+  expect(screen.getByText(/Khả năng đánh giá đề xuất AI/)).toBeInTheDocument();
+  expect(screen.getByText(/Bạn giữ nguyên đề xuất AI. 2 tấn/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Đề xuất AI làm hỏng/)).toHaveLength(1);
+});
+
+it('clears manual and AI allocations only, retaining the original deadline', () => {
+  vi.useFakeTimers();
+  const submit = vi.fn();
+  render(<Board scenario={scenario} onSubmit={submit} />);
+  estimate('72');
+  explain('Ưu tiên giao hàng');
+  act(()=>vi.advanceTimersByTime(120000));
+  assign('C','VAN_1');
+  click('Xóa phân bổ');
+  expect(screen.getByTestId('slot-tonnage-VAN_1')).toHaveTextContent('0/5t');
+  click(/AI Co-pilot/i);
+  click('Xóa phân bổ');
+  expect(screen.queryByTestId('ai-copilot-banner')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText(/còn 18t.*còn 14t.*còn 10t/)).toBeInTheDocument();
+  act(()=>vi.advanceTimersByTime(480000));
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit.mock.calls[0][0]).toMatchObject({aiTriggered:false, estimatedDamageMillionVnd:72, contingencyPlanText:'Ưu tiên giao hàng'});
+});
+
+it('resets scroll on screen changes only, including retry and returning home', () => {
+  const scroll = vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+  vi.spyOn(window,'scrollY','get').mockReturnValue(67);
+  render(<App />);
+  start();
+  scroll.mockClear();
+  estimate('0');
+  explain('Ưu tiên giao hàng');
+  assign('A','VAN_1');
+  expect(scroll).not.toHaveBeenCalled();
+  finish(false);
+  expect(scroll).toHaveBeenCalledTimes(1);
+  click(/THỬ LẠI NHIỆM VỤ/);
+  expect(scroll).toHaveBeenCalledTimes(2);
+  finish(false);
+  click(/Về trang chủ/i);
+  expect(scroll).toHaveBeenCalledTimes(4);
+  expect(scroll).toHaveBeenLastCalledWith({top:0,left:0,behavior:'instant'});
 });

@@ -298,6 +298,7 @@ function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
 }
 
 const aiMetrics = operationalMetrics(aiPlan);
+export const aiReferenceTons = { spoiled: aiPlan.spoiledTons, onTime: aiPlan.onTimeTons } as const;
 
 // Reuse the same ledger when illustrating the third choice in the debrief.
 export function logisticsLesson() {
@@ -472,7 +473,7 @@ export function evaluateLogisticsMission(
     },
     {
       id: 'CRIT_AI_TRAP',
-      label: 'Hạng mục 4/4 — Bản lĩnh phản biện trước Cạm bẫy AI Co-pilot',
+      label: 'Hạng mục 4/4 — Khả năng đánh giá đề xuất AI',
       status: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'FAIL' : 'PASS',
       summary: aiSummary,
       detail: aiComparison,
@@ -535,7 +536,7 @@ export function evaluateLogisticsMission(
     headline = lotAudits.filter(lot => lot.spoiledTons)
       .map(lot => `${lot.spoiledTons} tấn ${lot.name} hư hỏng 100%`).join('. ');
   } else if (isOptimal) {
-    headline = `Cứu trọn ${totals.perLotAllocated.LOT_B} tấn Trái cây & Cắt lỗ tối ưu. So với đề xuất AI, thiệt hại giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng. Tiết kiệm ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng tổng chi phí.`;
+    headline = `Cứu trọn ${totals.perLotAllocated.LOT_B} tấn Trái cây & Giảm thiệt hại tối đa. So với đề xuất AI, thiệt hại giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng. Tiết kiệm ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng tổng chi phí.`;
   } else {
     headline = 'Hàng được bảo quản đúng nhưng chi phí giao trễ chưa tối ưu.';
   }
@@ -569,6 +570,7 @@ export function evaluateLogisticsMission(
     optimalDamageVnd: bestPlan.totalFinancialDamageVnd,
     lotCBufferedProperly,
     lotBSavedFully,
+    invalidEstimateAtTimeout: submission.invalidEstimateAtTimeout,
     estimatedDamageMillionVnd: submission.estimatedDamageMillionVnd,
     contingencyPlanText: submission.contingencyPlanText,
     planReasoningScore,

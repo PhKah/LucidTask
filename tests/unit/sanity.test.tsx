@@ -28,6 +28,7 @@ describe('LucidTask v2.1 Foundation, Fake Door (H4) & UI Governance Sanity Suite
     expect(logBtn).toHaveClass('btn-pill-dark');
     expect(qaBtn).toHaveClass('btn-pill-dark');
 
+    expect(screen.getByText(/Thống kê bình chọn/)).toBeInTheDocument();
     // Click Fake Door card (Marketing) -> tracks localStorage + telemetryBus + opens invite modal
     fireEvent.click(screen.getByTestId('fake-door-FD_MARKETING'));
     expect(screen.getByRole('dialog', { name: /Marketing & Sự kiện/i })).toBeInTheDocument();

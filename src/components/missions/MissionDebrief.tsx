@@ -18,7 +18,7 @@ import {
   QaEvaluationResult,
 } from '../../types/mission';
 import { WorkEnduranceFeeling } from '../../types/telemetry';
-import { logisticsLesson } from '../../engine/MissionEvaluators';
+import { aiReferenceTons, logisticsLesson } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
 
 interface MissionDebriefProps {
@@ -62,18 +62,34 @@ const ENDURANCE_OPTIONS: Array<{
   },
 ];
 
+function shortDispatchFeedback({ performance: p, isOptimal }: LogisticsEvaluationResult) {
+  if (p.aiOutcome === 'SELF') return 'Bạn đã tự xây dựng phương án điều phối.';
+  if (p.score === null) return 'Phương án chưa hợp lệ nên chưa thể so sánh hiệu quả với AI.';
+  if (p.aiOutcome === 'ACCEPTED') {
+    return `Bạn giữ nguyên đề xuất AI. ${p.spoiledTons} tấn trái cây bị hỏng do lưu bãi quá lâu.`;
+  }
+  const saved = p.aiCostVnd - p.totalCostVnd;
+  const intact = aiReferenceTons.spoiled - p.spoiledTons;
+  const punctual = p.onTimeTons - aiReferenceTons.onTime;
+  const money = (Math.abs(saved) / 1e6).toLocaleString('vi-VN') + ' triệu đồng';
+  const cargo = intact ? `hàng hỏng ${intact > 0 ? 'giảm' : 'tăng'} ${Math.abs(intact)} tấn` : '';
+  const delivery = punctual ? `hàng giao đúng hạn ${punctual > 0 ? 'tăng' : 'giảm'} ${Math.abs(punctual)} tấn` : '';
+  const cost = saved ? `tổng chi phí ${saved > 0 ? 'giảm' : 'tăng'} ${money}` : '';
+  if (!cargo && !delivery && !cost) return 'Bạn thay đổi cách phân bổ nhưng kết quả tương đương đề xuất AI.';
+  if (isOptimal && !p.spoiledTons && saved > 0) {
+    return `Phản biện độc lập xuất sắc. Bạn bảo toàn toàn bộ hàng và tiết kiệm ${money} so với AI.`;
+  }
+  return 'So với AI, ' + [cargo, delivery, cost].filter(Boolean).join(', ') + '.';
+}
+
 const renderAiVerdictBanner = (evaluation: MissionEvaluationResult) => {
   const verdict = evaluation.aiTrapVerdict;
   if (evaluation.missionId === 'IND_LOG_COLDCHAIN') {
-    const { aiOutcome, aiSummary, aiComparison } = evaluation.performance;
+    const { aiOutcome } = evaluation.performance;
     const warning = aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED';
     return (
       <div className={`border-2 p-4 space-y-1 text-xs ${warning ? 'bg-live-red/5 border-live-red' : 'bg-soft-gray border-black'}`}>
-        <div className="font-black uppercase">
-          {aiOutcome === 'IMPROVED' && evaluation.isOptimal ? 'PHẢN BIỆN ĐỘC LẬP XUẤT SẮC · ' : ''}
-          {aiSummary}
-        </div>
-        {aiOutcome !== 'SELF' && <p>{aiComparison}</p>}
+        <p className="font-bold">{shortDispatchFeedback(evaluation)}</p>
       </div>
     );
   }
@@ -207,7 +223,9 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
             </span>
           ) : (
             <span className="text-neutral-700 font-semibold">
-              Bạn đã bỏ trống ô tự tính thiệt hại trước khi chốt lệnh.
+              {ev.invalidEstimateAtTimeout
+                ? 'Khi hết giờ, dự toán không hợp lệ nên hệ thống đã bỏ qua giá trị này.'
+                : 'Bạn đã bỏ trống ô tự tính thiệt hại trước khi chốt lệnh.'}
             </span>
           )}
         </div>
@@ -492,7 +510,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
             <div className="flex items-center gap-2 mb-1">
               <span className="eyebrow-marker" />
               <span className="text-xs font-black uppercase tracking-widest text-muted-gray">
-                BIÊN BẢN ĐỐI SOÁT KẾT QUẢ THỰC CHỨNG (DEBRIEF)
+                Báo cáo kết quả nhiệm vụ
               </span>
             </div>
             <h1 className="text-2xl font-black uppercase tracking-tight text-black">
@@ -501,7 +519,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                 : 'Kết Quả Kiểm Thử Dữ Liệu & Luồng Thanh Toán'}
             </h1>
             <p className="text-xs text-muted-gray mt-1">
-              Toàn bộ tiêu chí chấm ngầm đã được mở khóa để bạn đối chiếu trực tiếp với phương án chuẩn nghề nghiệp.
+              Xem các tiêu chí đánh giá và so sánh phương án của bạn với phương án tham khảo.
             </p>
           </div>
 

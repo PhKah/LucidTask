@@ -15,6 +15,21 @@ import CountdownTimer from '../CountdownTimer';
 import RulebookPopover, { RulebookItem } from './RulebookPopover';
 import TruckSlotCard from './TruckSlotCard';
 
+function readEstimate(input: string) {
+  const text = input.trim().replace(',', '.');
+  if (!text) return { value: null, error: '' };
+  const value = Number(text);
+  if (/^-/.test(text) && value < 0) {
+    return { value: null, error: 'Dự toán thiệt hại không thể nhỏ hơn 0. Bạn có thể để trống nếu chưa xác định được.' };
+  }
+  if (!/^[+]?(?:\d+\.?\d*|\.\d+)$/.test(text) ||
+      !Number.isSafeInteger(Math.round(value * 1_000_000)) ||
+      (value === 0 && /[1-9]/.test(text))) {
+    return { value: null, error: 'Dự toán không hợp lệ. Hãy nhập số triệu đồng có thể quy đổi an toàn sang đồng hoặc để trống.' };
+  }
+  return { value, error: '' };
+}
+
 interface LogisticsDispatchBoardProps {
   scenario: LogisticsScenario;
   onSubmit: (submission: LogisticsSubmission) => void;
@@ -204,18 +219,17 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     setActiveLotId('LOT_C');
   };
 
-  const handleFinalizeSubmit = () => {
+  const estimate = readEstimate(estimatedDamageInput);
+  const handleFinalizeSubmit = (timeout = false) => {
+    if (estimate.error && !timeout) return;
     if (submitted.current || startedAt === undefined) return;
     submitted.current = true;
     const elapsedSeconds = Math.min(scenario.durationMinutes * 60,
       Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
-    const parsedEstimate =
-      estimatedDamageInput.trim() === '' ? null : Number(estimatedDamageInput.trim());
-
     onSubmit({
       allocation: cloneAllocation(allocation),
-      estimatedDamageMillionVnd:
-        parsedEstimate !== null && Number.isFinite(parsedEstimate) && parsedEstimate >= 0 ? parsedEstimate : null,
+      estimatedDamageMillionVnd: estimate.value,
+      ...(estimate.error ? { invalidEstimateAtTimeout: true } : {}),
       contingencyPlanText: contingencyPlanText.trim(),
       aiTriggered,
       aiExplicitlyRejected,
@@ -227,11 +241,11 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
 
   const latestSubmit = useRef(handleFinalizeSubmit);
   React.useLayoutEffect(() => { latestSubmit.current = handleFinalizeSubmit; });
-  const submitOnTimeout = React.useCallback(() => latestSubmit.current(), []);
+  const submitOnTimeout = React.useCallback(() => latestSubmit.current(true), []);
   const allLotsBalanced = scenario.lots.every(lot => totals.perLotAllocated[lot.id] === lot.totalTons);
 
   const length = contingencyPlanText.trim().length;
-  const canSubmit = allLotsBalanced && length >= 10;
+  const canSubmit = allLotsBalanced && length >= 10 && !estimate.error;
   const missing = scenario.lots.filter(lot => getLotRemaining(lot.id) > 0)
     .map(lot => `${lot.name} còn ${getLotRemaining(lot.id)}t`);
   const fruit = scenario.lots.find(lot => lot.id === 'LOT_B')!;
@@ -295,13 +309,13 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
 
           <button
             type="button"
-            aria-label="Đặt lại"
+            aria-label="Xóa phân bổ"
             onClick={handleResetBoard}
             className="inline-flex items-center gap-1 bg-transparent hover:bg-white/10 text-white text-xs font-bold px-2 py-1.5 border border-gray-600"
-            title="Đặt lại toàn bộ về 0 tấn"
+            title="Xóa toàn bộ hàng đã xếp, giữ lại dự toán và giải trình."
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Đặt lại</span>
+            <span>Xóa phân bổ</span>
           </button>
 
           <CountdownTimer
@@ -485,22 +499,24 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
         </div>
       </div>
 
-      {!canSubmit && (
+      {(!allLotsBalanced || length < 10) && (
         <p role="status" className="border-l-4 border-accent bg-soft-gray px-3 py-2 text-xs">
           {missing.length > 0 && `${missing.join(' · ')}. `}
           {length < 10 && `Giải trình chưa đủ 10 ký tự (${length}/10).`}
         </p>
       )}
       <div className="bg-white border-2 border-black p-3 flex flex-col xl:flex-row xl:items-center gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 xl:max-w-md">
           <label htmlFor="estimated-damage-input" className="text-xs font-black text-black">
             Thiệt hại dự kiến (chưa gồm vận hành):
           </label>
           <div className="flex items-center border-2 border-black w-32">
             <input
               id="estimated-damage-input"
-              type="number"
-              min={0}
+              type="text"
+              inputMode="decimal"
+              aria-invalid={!!estimate.error}
+              aria-describedby={estimate.error ? 'estimate-error' : undefined}
               placeholder="Số triệu"
               value={estimatedDamageInput}
               onChange={e => setEstimatedDamageInput(e.target.value)}
@@ -510,6 +526,11 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               tr
             </span>
           </div>
+          {estimate.error && (
+            <p role="alert" id="estimate-error" className="basis-full border-l-4 border-live-red bg-red-50 p-2 text-xs text-red-900">
+              {estimate.error}
+            </p>
+          )}
         </div>
 
         <span className="text-xs font-semibold">
@@ -534,7 +555,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           type="button"
           data-guide="submit"
           disabled={!canSubmit}
-          onClick={handleFinalizeSubmit}
+          onClick={() => handleFinalizeSubmit()}
           className="btn-pill-dark text-xs py-2.5 px-6 flex-shrink-0 gap-2"
         >
           <Send className="w-3.5 h-3.5 text-accent" />

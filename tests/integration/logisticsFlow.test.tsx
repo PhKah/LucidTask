@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import LogisticsDispatchBoard from '../../src/components/missions/LogisticsDispatchBoard';
 import MissionDebrief from '../../src/components/missions/MissionDebrief';
 import { evaluateLogisticsMission } from '../../src/engine/MissionEvaluators';
-import { LOGISTICS_COLDCHAIN_SCENARIO } from '../../src/registry/logistics_coldchain/scenario';
+import { optimalAllocation, LOGISTICS_COLDCHAIN_SCENARIO } from '../../src/registry/logistics_coldchain/scenario';
 import App from '../../src/App';
 import { telemetryBus } from '../../src/engine/TelemetryBus';
 
@@ -94,7 +94,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
 
     // 7. Debrief Verification (Real-World Consequence + 8-Hour Labor Reflection)
     expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
-      /Cứu trọn 14 tấn Trái cây & Cắt lỗ tối ưu/i
+      /Cứu trọn 14 tấn Trái cây & Giảm thiệt hại tối đa/i
     );
     expect(screen.getByTestId('logistics-performance')).toHaveTextContent('100 / 100');
     expect(screen.getByText(/Giao đúng hạn 40\/42 tấn/)).toHaveTextContent('95,2%');
@@ -131,18 +131,20 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     // 9. Reveal & Parent Report
     fireEvent.click(screen.getByRole('button', { name: /MỞ KHÓA DANH TÍNH CƠ SỞ ĐÀO TẠO/i }));
     fireEvent.click(screen.getByRole('button', { name: /TIẾN VÀO BÁO CÁO ĐỒNG THUẬN GIA ĐÌNH/i }));
+    expect(screen.getByText(/Xe tải lạnh 20ft chở tối đa 15 tấn, mỗi xe Van chở tối đa 5 tấn/)).toBeInTheDocument();
+    expect(screen.queryByText(/Telemetry Bus|v2\.0/)).toBeNull();
     expect(screen.getByText(/Báo Cáo Đồng Thuận Định Hướng Nghề Nghiệp/i)).toBeInTheDocument();
   });
 
-  it('triggers instant red violation alert on TruckSlotCard when overloading or violating cold storage temperature, and resets aiTriggered on Đặt lại', () => {
+  it('triggers instant red violation alert on TruckSlotCard when overloading or violating cold storage temperature, and resets aiTriggered on Xóa phân bổ', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO BẢNG ĐIỀU PHỐI LOGISTICS/i }));
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
 
-    // Trigger AI then click Đặt lại -> clears aiTriggered cleanly
+    // Trigger AI then click Xóa phân bổ -> clears aiTriggered cleanly
     fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xóa phân bổ/i }));
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
 
     for (const [lot, slot, temperature] of [
@@ -153,7 +155,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
       fireEvent.click(screen.getByRole('button', { name: '+1t' }));
       fireEvent.click(screen.getByTestId(`truck-slot-${slot}`));
       expect(screen.getByRole('alert')).toHaveTextContent(temperature);
-      fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Xóa phân bổ/i }));
     }
 
     // Place LOT_B (Fruit +2°C to +8°C) into COLD_STORAGE_HP (-18°C) -> instant temp violation alert
@@ -196,6 +198,7 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   });
   expect(evaluation.aiTrapVerdict).toBe('TRIGGERED_AND_REJECTED');
   render(<MissionDebrief evaluation={evaluation} onProceedToMatching={() => {}} onRetryMission={() => {}} />);
+  expect(screen.getByText(/chưa thể so sánh hiệu quả với AI/)).toBeInTheDocument();
   expect(screen.getByText('Không hợp lệ')).toBeInTheDocument();
   const report = screen.getByTestId('consequence-dispatch-card');
   expect(report).toHaveTextContent('Cá hồi tươi hỏng 2 tấn');
@@ -209,7 +212,7 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   expect(screen.getByRole('row', { name: /Xe tải lạnh 20ft/ })).toHaveTextContent(/Đúng tải.*Thủy sản đông sâu hỏng/);
   expect(screen.getByRole('row', { name: /Kho lạnh Hải Phòng/ })).toHaveTextContent(/16 tấn.*QUÁ TẢI/);
   expect(screen.queryByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText(/Đề xuất AI.*160 triệu.*1032 triệu/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Đề xuất AI.*160 triệu.*1032 triệu/)).toHaveLength(1);
 });
 
 it('audits the latest partial allocation on timeout without an official score', () => {
@@ -228,5 +231,30 @@ it('audits the latest partial allocation on timeout without an official score', 
     expect(result.performance.errors).toHaveLength(3);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it('keeps short AI feedback factual and detailed figures in criterion four', () => {
+  const swapped = structuredClone(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
+  for (const row of Object.values(swapped)) [row.VAN_1, row.VAN_2] = [row.VAN_2, row.VAN_1];
+  const mixed = structuredClone(optimalAllocation);
+  Object.assign(mixed.LOT_A, { COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 1 });
+  const worse = structuredClone(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
+  Object.assign(worse.LOT_A, { TRUCK_20FT: 12, COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 2 });
+  for (const [allocation, aiTriggered, expected] of [
+    [optimalAllocation, false, /Bạn đã tự xây dựng phương án/],
+    [optimalAllocation, true, /bảo toàn toàn bộ hàng và tiết kiệm 85 triệu/],
+    [swapped, true, /cách phân bổ nhưng kết quả tương đương/],
+    [mixed, true, /So với AI, hàng hỏng giảm 1 tấn, tổng chi phí tăng 127,5 triệu/],
+    [worse, true, /So với AI, hàng hỏng tăng 2 tấn, hàng giao đúng hạn giảm 3 tấn, tổng chi phí tăng 537,5 triệu/],
+  ] as const) {
+    const evaluation = evaluateLogisticsMission({
+      allocation, aiTriggered, estimatedDamageMillionVnd: null, contingencyPlanText: 'Xem xét chi phí',
+      aiExplicitlyRejected: false, elapsedSeconds: 120, editCount: 3, panicClicksCount: 0,
+    });
+    const page = render(<MissionDebrief evaluation={evaluation} onProceedToMatching={() => {}} onRetryMission={() => {}} />);
+    expect(screen.getByText(expected)).toBeInTheDocument();
+    if (aiTriggered) expect(screen.getAllByText(evaluation.performance.aiComparison)).toHaveLength(1);
+    page.unmount();
   }
 });

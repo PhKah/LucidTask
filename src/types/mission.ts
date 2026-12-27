@@ -87,6 +87,7 @@ export interface LogisticsScenario {
 
 export interface LogisticsSubmission {
   allocation: LogisticsAllocationMatrix;
+  invalidEstimateAtTimeout?: boolean;
   estimatedDamageMillionVnd: number | null;
   contingencyPlanText: string;
   aiTriggered: boolean;
@@ -163,6 +164,7 @@ export interface LogisticsEvaluationResult {
   optimalDamageVnd: number;
   lotCBufferedProperly: boolean;
   lotBSavedFully: boolean;
+  invalidEstimateAtTimeout?: boolean;
   estimatedDamageMillionVnd?: number | null;
   contingencyPlanText?: string;
   planReasoningScore: number; // 0 - 100

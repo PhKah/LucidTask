@@ -21,6 +21,14 @@ import CompetencyRadar from './components/CompetencyRadar';
 import BlindMatchingCards from './components/BlindMatchingCards';
 import ParentAlignmentKit from './components/ParentAlignmentKit';
 
+// Run before the guide positions its first highlight in a layout effect.
+function ScreenStart({ screen }: { screen: TaskWorkflowState }) {
+  React.useLayoutEffect(() => {
+    if (window.scrollY || window.scrollX) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [screen]);
+  return null;
+}
+
 export const App: React.FC = () => {
   const [workflowState, setWorkflowState] = useState<TaskWorkflowState>('IDLE');
   const [selectedMissionId, setSelectedMissionId] = useState<MissionId>('IND_LOG_COLDCHAIN');
@@ -134,6 +142,7 @@ export const App: React.FC = () => {
       onResetSession={workflowState !== 'IDLE' ? handleReturnToSelector : undefined}
       wideLayout={workflowState === 'MISSION_ACTIVE'}
     >
+      <ScreenStart screen={workflowState} />
       {workflowState === 'IDLE' && (
         <IndustrySelector
           onSelectMission={handleSelectMission}

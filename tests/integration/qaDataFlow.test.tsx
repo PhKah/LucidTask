@@ -94,6 +94,10 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     );
     expect(screen.getByText(/MÃ HOLLAND:/i)).toBeInTheDocument();
     expect(screen.getByText(/CHẾ ĐỘ ẨN DANH/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /MỞ KHÓA DANH TÍNH/i }));
+    fireEvent.click(screen.getByRole('button', { name: /TIẾN VÀO BÁO CÁO/i }));
+    expect(screen.getByText(/LucidTask — Báo cáo kết quả trải nghiệm nghề nghiệp/)).toBeInTheDocument();
+    expect(screen.queryByText(/Telemetry Bus|v2\.0|Xe tải lạnh 20ft/)).toBeNull();
   });
 
   it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened, and resets aiTriggered when clicking Xóa thẻ', () => {
