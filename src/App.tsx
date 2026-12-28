@@ -32,7 +32,6 @@ function ScreenStart({ screen }: { screen: TaskWorkflowState }) {
 export const App: React.FC = () => {
   const [workflowState, setWorkflowState] = useState<TaskWorkflowState>('IDLE');
   const [selectedMissionId, setSelectedMissionId] = useState<MissionId>('IND_LOG_COLDCHAIN');
-  const [completedMissionIds, setCompletedMissionIds] = useState<MissionId[]>([]);
 
   const [lastEvaluation, setLastEvaluation] = useState<MissionEvaluationResult | null>(null);
   const [competencyProfile, setCompetencyProfile] = useState<CompetencyProfile | null>(null);
@@ -42,6 +41,7 @@ export const App: React.FC = () => {
 
   // Keep a failed attempt separate from the last completed evaluation and its profile.
   const [failedAttempt, setFailedAttempt] = useState<MissionEvaluationResult | null>(null);
+  const completedMissionIds = competencyProfile?.experiences.map(row => row.id) ?? [];
   const displayedEvaluation = failedAttempt ?? lastEvaluation;
   React.useEffect(() => {
     if (workflowState !== 'MISSION_ACTIVE') return;
@@ -70,42 +70,25 @@ export const App: React.FC = () => {
   };
 
   const finalizeEvaluation = (evaluation: MissionEvaluationResult, elapsedSeconds: number) => {
-    const invalid = evaluation.missionId === 'IND_LOG_COLDCHAIN' && evaluation.performance.score === null;
-    const updatedCompleted = completedMissionIds.includes(evaluation.missionId)
-      ? completedMissionIds
-      : [...completedMissionIds, evaluation.missionId];
-
-
-    if (evaluation.aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
-      telemetryBus.publish('ai_copilot_accepted', { mission_id: evaluation.missionId });
-    } else if (evaluation.aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-      telemetryBus.publish('ai_copilot_overridden', {
-        mission_id: evaluation.missionId,
-        method: 'MANUAL_FIX',
-      });
-    }
-
+    const invalid = evaluation.performance.score === null;
+    const profile = invalid ? competencyProfile : ScoringEngine.buildCompetencyProfile(evaluation, competencyProfile ?? undefined);
     telemetryBus.publish('mission_submitted', {
-      mission_id: evaluation.missionId,
-      elapsed_sec: elapsedSeconds,
-      composite_score: evaluation.scores.composite,
+      mission_id: evaluation.missionId, elapsed_sec: elapsedSeconds,
+      score: evaluation.performance.score, aiViewed: evaluation.aiViewed,
+      comparison: evaluation.missionId === 'IND_LOG_COLDCHAIN' ? evaluation.performance.aiOutcome : undefined,
+      completed: profile?.experiences.length ?? 0, available: IndustryRegistry.getAllIndustries().length,
     });
-
-    if (invalid) {
+    if (invalid || !profile) {
       setFailedAttempt(evaluation);
       setWorkflowState('MISSION_DEBRIEF');
       return;
     }
     setFailedAttempt(null);
-    setCompletedMissionIds(updatedCompleted);
-    const profile = ScoringEngine.buildCompetencyProfile(evaluation, updatedCompleted.length);
-    const programs = IndustryRegistry.getPrograms(evaluation.missionId);
-    const ranked = ScoringEngine.rankPrograms(profile, programs);
-
+    const ranked = ScoringEngine.rankPrograms(profile);
     setLastEvaluation(evaluation);
     setCompetencyProfile(profile);
     setMatchedPrograms(ranked);
-    setSelectedProgramId(ranked[0]?.program.id || null);
+    setSelectedProgramId(null);
     setIsRevealed(false);
     setWorkflowState('MISSION_DEBRIEF');
   };
@@ -129,16 +112,16 @@ export const App: React.FC = () => {
 
   const handleRetryCurrentMission = () => {
     setFailedAttempt(null);
-    setWorkflowState('MISSION_ACTIVE');
+    handleStartMission();
   };
 
   const otherMission = IndustryRegistry.getAllIndustries().find(
-    ind => ind.id !== selectedMissionId
+    ind => !completedMissionIds.includes(ind.id)
   );
 
   return (
     <AppShell
-      industryName={workflowState !== 'IDLE' ? currentIndustry.name : undefined}
+      industryName={workflowState.startsWith('MISSION_') ? currentIndustry.name : undefined}
       onResetSession={workflowState !== 'IDLE' ? handleReturnToSelector : undefined}
       wideLayout={workflowState === 'MISSION_ACTIVE'}
     >
@@ -146,6 +129,7 @@ export const App: React.FC = () => {
       {workflowState === 'IDLE' && (
         <IndustrySelector
           onSelectMission={handleSelectMission}
+          onViewProfile={() => setWorkflowState('BLIND_MATCHING')}
           completedMissionIds={completedMissionIds}
         />
       )}
@@ -175,6 +159,12 @@ export const App: React.FC = () => {
       {workflowState === 'MISSION_DEBRIEF' && displayedEvaluation && (
         <MissionDebrief
           evaluation={displayedEvaluation}
+          progress={{ completed: completedMissionIds.length, total: IndustryRegistry.getAllIndustries().length }}
+          onReflect={interest => {
+            const profile = ScoringEngine.buildCompetencyProfile(displayedEvaluation, competencyProfile ?? undefined, interest);
+            setCompetencyProfile(profile);
+            setMatchedPrograms(ScoringEngine.rankPrograms(profile));
+          }}
           onProceedToMatching={() => { if (!failedAttempt) setWorkflowState('BLIND_MATCHING'); }}
           onRetryMission={handleRetryCurrentMission}
         />
@@ -205,7 +195,6 @@ export const App: React.FC = () => {
           profile={competencyProfile}
           matchedPrograms={matchedPrograms}
           selectedProgramId={selectedProgramId}
-          marketIntelligence={currentIndustry.marketIntelligence}
           onBackToBlindMatching={() => setWorkflowState('BLIND_MATCHING')}
           onResetSession={handleReturnToSelector}
         />

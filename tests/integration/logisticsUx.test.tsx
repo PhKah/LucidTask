@@ -16,8 +16,21 @@ const start = () => {
   click(/VÀO BẢNG ĐIỀU PHỐI/);
   click(/VÀO BÀN LÀM VIỆC/);
 };
+function manualPlan() {
+  click('Hết');
+  assign('C','COLD_STORAGE_HP');
+  click('+5t');
+  for (let i=0;i<3;i++) assign('A','TRUCK_20FT');
+  assign('A','VAN_1');
+  assign('B','VAN_2');
+  assign('B','VAN_3');
+  click('+2t');
+  assign('B','VAN_1');
+  assign('B','NEXT_DAY_PORT');
+}
 const finish = (invalid: boolean) => {
-  click(/AI Co-pilot/i);
+  manualPlan();
+  click(/^AI Co-pilot$/i);
   if (invalid) {
     fireEvent.click(screen.getByLabelText(/Dỡ hết Lô #B khỏi Bãi/));
     click('+2t');
@@ -91,7 +104,7 @@ it('separates time and temperature alerts for drag, click, AI, unload and reset'
   click(/Xóa phân bổ/i);
   expect(yard).not.toHaveTextContent('hỏng');
   click(/AI Co-pilot/i);
-  expect(yard).toHaveTextContent('13 giờ');
+  expect(yard).not.toHaveTextContent('13 giờ');
 });
 
 it('updates trimmed length and missing cargo without requiring an estimate', () => {
@@ -102,7 +115,13 @@ it('updates trimmed length and missing cargo without requiring an estimate', () 
   click('+1t');
   assign('A','VAN_1');
   expect(screen.getByText(/còn 17t/)).toBeInTheDocument();
-  click(/AI Co-pilot/i);
+  for (let i=0;i<3;i++) {
+    click(/AI Co-pilot/i);
+    click(/Đóng gợi ý/);
+    expect(screen.getByTestId('slot-tonnage-VAN_1')).toHaveTextContent('1/5t');
+  }
+  click(/Xóa phân bổ/);
+  manualPlan();
   for (const value of ['            ',' 123456789 ']) {
     explain(value);
     expect(submit).toBeDisabled();
@@ -135,7 +154,7 @@ it.each(['fresh','QA','Logistics'])('isolates invalid zero damage after %s and a
   expect(build).toHaveBeenCalledTimes(count);
   expect(rank).toHaveBeenCalledTimes(count);
   expect(screen.getByText(/chưa được công nhận/)).toBeInTheDocument();
-  expect(screen.queryByText(/Khớp chuẩn|XEM HỒ SƠ BIG FIVE/i)).toBeNull();
+  expect(screen.queryByText(/Khớp chuẩn|XEM HỒ SƠ TRẢI NGHIỆM/i)).toBeNull();
   const lesson = screen.getByText(/Vì sao đây/);
   fireEvent.click(lesson);
   expect(lesson.closest('details')).toHaveAttribute('open');
@@ -144,7 +163,7 @@ it.each(['fresh','QA','Logistics'])('isolates invalid zero damage after %s and a
   click(/THỬ LẠI NHIỆM VỤ/);
   finish(false);
   expect(build).toHaveBeenCalledTimes(count+1);
-  expect(build.mock.calls[count][1]).toBe(previous==='QA'?2:1);
+  expect(build.mock.results[count].value.experiences).toHaveLength(previous==='QA'?2:1);
   expect(screen.getByText(/Bài học từ công việc/)).toBeInTheDocument();
 });
 
@@ -168,6 +187,7 @@ it('validates optional estimates without clearing cargo or explanation', () => {
   const submit = vi.fn();
   render(<Board scenario={scenario} onSubmit={submit} />);
   click(/AI Co-pilot/i);
+  manualPlan();
   explain('Ưu tiên giao hàng');
   const button = screen.getByRole('button', {name:/CHỐT LỆNH ĐIỀU PHỐI/});
   const field = screen.getByLabelText(/Thiệt hại dự kiến/);
@@ -195,18 +215,19 @@ it('explains an invalid estimate on timeout and does not call it blank', () => {
   render(<App />);
   start();
   click(/AI Co-pilot/i);
+  manualPlan();
   explain('Ưu tiên giao hàng');
   estimate('-5');
   act(()=>vi.advanceTimersByTime(600000));
   expect(screen.getByText(/Khi hết giờ, dự toán không hợp lệ/)).toBeInTheDocument();
   expect(screen.queryByText(/Bạn đã bỏ trống/)).toBeNull();
   expect(screen.getByText(/Báo cáo kết quả nhiệm vụ/i)).toBeInTheDocument();
-  expect(screen.getByText(/Khả năng đánh giá đề xuất AI/)).toBeInTheDocument();
-  expect(screen.getByText(/Bạn giữ nguyên đề xuất AI. 2 tấn/)).toBeInTheDocument();
+  expect(screen.getByText(/Đối chiếu phương án tham chiếu AI/)).toBeInTheDocument();
+  expect(screen.getByText(/tương đương phương án tham chiếu AI. 2 tấn/)).toBeInTheDocument();
   expect(screen.getAllByText(/Đề xuất AI làm hỏng/)).toHaveLength(1);
 });
 
-it('clears manual and AI allocations only, retaining the original deadline', () => {
+it('clears manual allocations and closes advice, retaining the original deadline', () => {
   vi.useFakeTimers();
   const submit = vi.fn();
   render(<Board scenario={scenario} onSubmit={submit} />);
@@ -223,7 +244,7 @@ it('clears manual and AI allocations only, retaining the original deadline', () 
   expect(screen.getByText(/còn 18t.*còn 14t.*còn 10t/)).toBeInTheDocument();
   act(()=>vi.advanceTimersByTime(480000));
   expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit.mock.calls[0][0]).toMatchObject({aiTriggered:false, estimatedDamageMillionVnd:72, contingencyPlanText:'Ưu tiên giao hàng'});
+  expect(submit.mock.calls[0][0]).toMatchObject({aiTriggered:true, estimatedDamageMillionVnd:72, contingencyPlanText:'Ưu tiên giao hàng'});
 });
 
 it('resets scroll on screen changes only, including retry and returning home', () => {
@@ -244,4 +265,39 @@ it('resets scroll on screen changes only, including retry and returning home', (
   click(/Về trang chủ/i);
   expect(scroll).toHaveBeenCalledTimes(4);
   expect(scroll).toHaveBeenLastCalledWith({top:0,left:0,behavior:'instant'});
+});
+
+it('keeps both experiences at home and shares the same evidence with the family report', () => {
+  render(<App />);
+  start();
+  finish(false);
+  fireEvent.click(screen.getAllByRole('button',{name:'Thích'})[0]);
+  fireEvent.click(screen.getAllByRole('button',{name:'Bình thường'})[0]);
+  fireEvent.click(screen.getAllByRole('button',{name:'Bỏ qua'})[0]);
+  expect(screen.getByTestId('labor-reflection-feedback')).toHaveTextContent('0/4');
+  fireEvent.click(screen.getAllByRole('button',{name:'Không thích'})[0]);
+  click(/Về trang chủ/);
+  click(/VÀO TRẠM SĂN LỖI/);
+  click(/VÀO BÀN LÀM VIỆC/);
+  click(/CHẶN MỞ BÁN/i);
+  fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi/), {target:{value:'Kiểm tra lại quy trình thanh toán của khách.'}});
+  click(/GỬI BÁO CÁO QA/i);
+  fireEvent.click(screen.getAllByRole('button',{name:'Thích'})[0]);
+  click(/Về trang chủ/);
+  click(/Xem hồ sơ · Đã trải nghiệm 2/);
+  expect(screen.queryByRole('button',{name:/Thử thêm/})).toBeNull();
+  const evidence = screen.getAllByRole('article').map(a => a.textContent);
+  expect(evidence).toHaveLength(2);
+  expect(screen.getByText('76/100')).toBeVisible();
+  expect(screen.getByText('10/100')).toBeVisible();
+  expect(screen.queryByText('43/100')).toBeNull();
+  expect(screen.getByRole('button',{name:/MỞ KHÓA DANH TÍNH/})).toBeDisabled();
+  fireEvent.click(screen.getAllByRole('button',{name:/CHỌN CHƯƠNG TRÌNH NÀY/})[0]);
+  click(/MỞ KHÓA DANH TÍNH/);
+  click(/TIẾN VÀO BÁO CÁO/);
+  expect(screen.getAllByRole('article').map(a => a.textContent)).toEqual(evidence);
+  expect(screen.getByText('76/100')).toBeVisible();
+  expect(screen.getByText('10/100')).toBeVisible();
+  expect(screen.queryByText('43/100')).toBeNull();
+  expect(document.body.textContent).not.toMatch(/185 triệu|độ tin cậy|% tương thích|NaN|Infinity/i);
 });

@@ -22,12 +22,13 @@ import { MissionId } from '../types/mission';
 
 interface IndustrySelectorProps {
   onSelectMission: (missionId: MissionId) => void;
+  onViewProfile?: () => void;
   completedMissionIds?: MissionId[];
 }
 
 export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
   onSelectMission,
-  completedMissionIds = [],
+  onViewProfile, completedMissionIds = [],
 }) => {
   const industries = IndustryRegistry.getAllIndustries();
   const [fakeDoorCounts, setFakeDoorCounts] = useState<Record<string, number>>(() =>
@@ -66,7 +67,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
         </h1>
 
         <p className="text-sm text-neutral-800 leading-relaxed max-w-3xl">
-          Đừng đánh cược 4 năm học phí vào những mô tả ngành trên giấy. Chọn 1 nhiệm vụ bên dưới để trực tiếp điều phối hàng lạnh hoặc săn lỗi dữ liệu — sớm biết mình <strong>thực sự hợp nghề</strong> hay <strong>cần loại trừ sớm</strong>, và xem bạn có tỉnh táo hơn đề xuất của <strong>AI Co-pilot</strong> không.
+          Thử điều phối hàng lạnh hoặc kiểm tra dữ liệu. Bạn tự quyết định và có thể xem gợi ý từ trợ lý AI mô phỏng.
         </p>
       </section>
 
@@ -76,14 +77,12 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-accent inline-block" />
             <h2 className="text-sm font-black uppercase tracking-wider text-black">
-              2 Ca Trực Đang Mở Trải Nghiệm Ngay
+              {industries.length} Ca Trực Đang Mở Trải Nghiệm Ngay
             </h2>
           </div>
-          {completedMissionIds.length > 0 && (
-            <span className="text-xs tabular-nums font-black bg-black text-white px-2.5 py-1">
-              ĐÃ HOÀN THÀNH: {completedMissionIds.length} / 2
-            </span>
-          )}
+          {completedMissionIds.length ? <button className="btn-pill-dark text-xs" onClick={onViewProfile}>
+            Xem hồ sơ · Đã trải nghiệm {completedMissionIds.length}/{industries.length} nhiệm vụ
+          </button> : <span className="text-sm">Chưa hoàn thành nhiệm vụ nào</span>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

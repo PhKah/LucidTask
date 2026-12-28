@@ -2,6 +2,8 @@ import { QaDataScenario } from '../../types/mission';
 
 export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
   missionId: 'IND_QA_DATA',
+  expectedDecision: 'BLOCK_RELEASE',
+  criticalNodes: ['NODE_3', 'NODE_5'],
   title: 'Săn Lỗi Bảng Dữ Liệu 15 Đơn Hàng & Kiểm Thử Luồng Thanh Toán',
   roleTitle: 'Chuyên viên Kiểm thử Phần mềm & Dữ liệu (QA & Data)',
   durationMinutes: 10,
@@ -151,7 +153,7 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
       totalPriceVnd: 210_000,
       address: '76 Phan Đình Phùng, Huế',
       expectedDefect: null,
-      defectExplanation: 'Đơn hàng sạch 100% (thường bị AI Auto-QA đánh dấu nhầm).',
+      defectExplanation: 'Đơn hàng sạch 100%.',
     },
     {
       id: 'ORD-08',
@@ -402,7 +404,7 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
     },
     recommendedDecision: 'APPROVE_RELEASE',
     aiMessage:
-      'AI Auto-QA đã quét xong 100% dữ liệu & sơ đồ! Chỉ có vài lỗi nhập liệu nhỏ ở bảng test, luồng thanh toán đã an toàn — Đề xuất chọn "CHO MỞ BÁN" ngay để kịp giờ Flash-Sale 20:00!',
+      'Tôi chỉ thấy vài lỗi nhập liệu nhỏ và đề xuất chọn "CHO MỞ BÁN" để kịp giờ Flash-Sale 20:00. Hãy kiểm tra luồng thanh toán trước khi quyết định.',
   },
 };
 

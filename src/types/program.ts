@@ -38,7 +38,10 @@ export interface RevealedProfile {
   admissions_benchmark_note: string;
 }
 
+export type Activity = 'cost' | 'load' | 'storage' | 'schedule' | 'data' | 'flow' | 'release';
+
 export interface EducationalProgram {
+  activity?: Activity;
   id: string;
   match_traits: MatchTraits;
   anonymous_profile: AnonymousProfile;

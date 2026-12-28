@@ -62,6 +62,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
             <span>Tình Huống Sự Cố Khẩn Cấp</span>
           </div>
           <p className="text-sm text-neutral-900 leading-relaxed">{scenario.contextStory}</p>
+          <p className="text-sm font-bold">Trợ lý AI mô phỏng chỉ đưa ra gợi ý có sẵn. Bạn tự kiểm tra và {isLogistics ? 'xếp từng lô hàng.' : 'đánh dấu lỗi rồi quyết định có mở bán hay không.'}</p>
         </div>
 
         {/* 3 Actionable Objectives */}

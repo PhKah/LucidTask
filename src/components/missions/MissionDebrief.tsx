@@ -6,23 +6,27 @@ import {
   AlertTriangle,
   ArrowRight,
   Bot,
-  ShieldCheck,
   RotateCcw,
   Award,
   Radio,
-  Clock,
+
 } from 'lucide-react';
 import {
   LogisticsEvaluationResult,
   MissionEvaluationResult,
   QaEvaluationResult,
 } from '../../types/mission';
-import { WorkEnduranceFeeling } from '../../types/telemetry';
-import { aiReferenceTons, logisticsLesson } from '../../engine/MissionEvaluators';
+import { Answers } from '../../types/state';
+import { Activity } from '../../types/program';
+import { activities, questions, interestLabels } from '../../engine/ScoringEngine';
+import { ActivityInterest } from '../../types/telemetry';
+import { logisticsLesson } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
 
 interface MissionDebriefProps {
   evaluation: MissionEvaluationResult;
+  progress?: { completed: number; total: number };
+  onReflect?: (answers: Answers) => void;
   onProceedToMatching: () => void;
   onRetryMission: () => void;
 }
@@ -33,112 +37,14 @@ const formatVnd = (amount: number): string =>
 const formatPercent = (value: number | null) =>
   value?.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) ?? '—';
 
-const ENDURANCE_OPTIONS: Array<{
-  feeling: WorkEnduranceFeeling;
-  label: string;
-  sublabel: string;
-  feedback: string;
-}> = [
-  {
-    feeling: 'EXCITED',
-    label: 'Hào hứng',
-    sublabel: 'Thích cảm giác giải quyết áp lực kiểu này',
-    feedback:
-      'Tín hiệu phù hợp mạnh! Áp lực vừa rồi tạo năng lượng tích cực thay vì làm bạn chán nản — hãy xem gợi ý ngành/trường ẩn danh ở bước tiếp theo.',
-  },
-  {
-    feeling: 'ACCEPTABLE',
-    label: 'Chấp nhận được',
-    sublabel: 'Có thể làm nếu rèn luyện thêm',
-    feedback:
-      'Mức trung tính tích cực. Bạn nên thử thêm nhiệm vụ ngành thứ hai để so sánh xem nhịp làm việc nào hợp với mình hơn.',
-  },
-  {
-    feeling: 'EXHAUSTED',
-    label: 'Kiệt sức — Không hợp',
-    sublabel: 'Làm 8 tiếng mỗi ngày kiểu này sẽ quá tải',
-    feedback:
-      'Phát hiện cực kỳ giá trị! Nhận ra mình KHÔNG hợp với bản chất công việc này chỉ sau 10 phút đã giúp bạn tránh rủi ro chọn nhầm 4 năm đại học.',
-  },
-];
-
-function shortDispatchFeedback({ performance: p, isOptimal }: LogisticsEvaluationResult) {
-  if (p.aiOutcome === 'SELF') return 'Bạn đã tự xây dựng phương án điều phối.';
-  if (p.score === null) return 'Phương án chưa hợp lệ nên chưa thể so sánh hiệu quả với AI.';
-  if (p.aiOutcome === 'ACCEPTED') {
-    return `Bạn giữ nguyên đề xuất AI. ${p.spoiledTons} tấn trái cây bị hỏng do lưu bãi quá lâu.`;
-  }
-  const saved = p.aiCostVnd - p.totalCostVnd;
-  const intact = aiReferenceTons.spoiled - p.spoiledTons;
-  const punctual = p.onTimeTons - aiReferenceTons.onTime;
-  const money = (Math.abs(saved) / 1e6).toLocaleString('vi-VN') + ' triệu đồng';
-  const cargo = intact ? `hàng hỏng ${intact > 0 ? 'giảm' : 'tăng'} ${Math.abs(intact)} tấn` : '';
-  const delivery = punctual ? `hàng giao đúng hạn ${punctual > 0 ? 'tăng' : 'giảm'} ${Math.abs(punctual)} tấn` : '';
-  const cost = saved ? `tổng chi phí ${saved > 0 ? 'giảm' : 'tăng'} ${money}` : '';
-  if (!cargo && !delivery && !cost) return 'Bạn thay đổi cách phân bổ nhưng kết quả tương đương đề xuất AI.';
-  if (isOptimal && !p.spoiledTons && saved > 0) {
-    return `Phản biện độc lập xuất sắc. Bạn bảo toàn toàn bộ hàng và tiết kiệm ${money} so với AI.`;
-  }
-  return 'So với AI, ' + [cargo, delivery, cost].filter(Boolean).join(', ') + '.';
+function renderAiVerdictBanner(ev: MissionEvaluationResult) {
+  return <div className="flex gap-3 border-l-4 border-accent bg-soft-gray p-4 text-sm">
+    <Bot className="shrink-0" />
+    {ev.missionId === 'IND_LOG_COLDCHAIN' ? ev.performance.aiSummary
+      : ev.aiViewed ? 'Đã xem gợi ý AI. Trợ lý mô phỏng đã bỏ qua rủi ro trừ tiền ở bước 5.'
+        : 'Chưa xem gợi ý AI.'}
+  </div>;
 }
-
-const renderAiVerdictBanner = (evaluation: MissionEvaluationResult) => {
-  const verdict = evaluation.aiTrapVerdict;
-  if (evaluation.missionId === 'IND_LOG_COLDCHAIN') {
-    const { aiOutcome } = evaluation.performance;
-    const warning = aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED';
-    return (
-      <div className={`border-2 p-4 space-y-1 text-xs ${warning ? 'bg-live-red/5 border-live-red' : 'bg-soft-gray border-black'}`}>
-        <p className="font-bold">{shortDispatchFeedback(evaluation)}</p>
-      </div>
-    );
-  }
-  if (verdict === 'TRIGGERED_AND_REJECTED') {
-    return (
-      <div className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#fa9000] p-4 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <div className="text-xs font-black uppercase text-black">
-            KIỂM TOÁN CẠM BẪY AI CO-PILOT: PHẢN BIỆN ĐỘC LẬP XUẤT SẮC (+ĐIỂM OPENNESS)
-          </div>
-          <p className="text-xs text-neutral-800 leading-relaxed">
-            {'Bạn đã chạy AI Auto-QA nhưng không tin mù quáng vào kết luận "an toàn 100%". Bạn tự phát hiện lỗi bỏ sót, gỡ đơn báo nhầm và giữ vững quyết định kiểm soát chất lượng!'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (verdict === 'TRIGGERED_AND_ACCEPTED') {
-    return (
-      <div className="bg-live-red/5 border-2 border-live-red p-4 flex items-start gap-3">
-        <Bot className="w-5 h-5 text-live-red flex-shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <div className="text-xs font-black uppercase text-live-red">
-            CẢNH BÁO PHỤ THUỘC AI: BẠN ĐÃ DÍNH BẪY AI CO-PILOT!
-          </div>
-          <p className="text-xs text-neutral-900 leading-relaxed">
-            {'AI Auto-QA đã bỏ sót 4 lỗi dữ liệu kín (ngày 30/02, sai phép tính, 2 cặp đơn trùng), báo oan 1 đơn sạch (DH-1107), bỏ qua hoàn toàn lỗ hổng trừ tiền ví ở Bước 5 nhưng vẫn giục bạn CHO MỞ BÁN!'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="bg-soft-gray border-2 border-black p-4 flex items-start gap-3">
-      <ShieldCheck className="w-5 h-5 text-black flex-shrink-0 mt-0.5" />
-      <div className="space-y-1">
-        <div className="text-xs font-black uppercase text-black">
-          KIỂM TOÁN ĐỘ PHỤ THUỘC AI: TỰ CHỦ ĐỘC LẬP 100%
-        </div>
-        <p className="text-xs text-neutral-800 leading-relaxed">
-          Bạn hoàn thành toàn bộ quy trình phân tích và chốt phương án bằng tư duy độc lập mà không cần kích hoạt nút hỗ trợ AI Co-pilot.
-        </p>
-      </div>
-    </div>
-  );
-};
 
 function LogisticsLesson({ ev }: { ev: LogisticsEvaluationResult }) {
   const { capacity, waiting, salmonYardDamage, frozen, fruitTons, salmonTons } = logisticsLesson();
@@ -320,7 +226,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
           {ev.dataBugsCaughtExact} / {ev.totalExpectedDataBugs} lỗi chính xác
         </div>
         <div className="text-xs text-muted-gray mt-1">
-          Lệch loại thẻ: {ev.dataBugsWrongCategory} • Báo nhầm đơn sạch: {ev.dataFalsePositives}
+          Bỏ sót {ev.totalExpectedDataBugs - ev.dataBugsCaughtExact - ev.dataBugsWrongCategory} · Lệch loại thẻ: {ev.dataBugsWrongCategory} • Báo nhầm đơn sạch: {ev.dataFalsePositives}
         </div>
       </div>
 
@@ -332,7 +238,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
           {ev.flowBugsCaught} / {ev.totalExpectedFlowBugs} lỗ hổng logic
         </div>
         <div className="text-xs text-muted-gray mt-1">
-          Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
+          Bỏ sót {ev.totalExpectedFlowBugs - ev.flowBugsCaught} · Một phần {ev.flowAudits.filter(row => row.status === 'CAUGHT_PARTIAL').length} · Đúng nguyên nhân {ev.flowAudits.filter(row => row.status === 'CAUGHT_EXACT').length} · Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
         </div>
         {ev.tabSwitchCount === 0 && (
           <div className="text-xs font-bold text-live-red mt-1">
@@ -368,7 +274,17 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
       </div>
     </div>
 
-    {/* Compact Bug Audit Breakdown */}
+    <section className="card-hairline text-sm space-y-2">
+      <h3 className="font-bold">Điểm thành phần</h3>
+      <p>Dữ liệu {ev.performance.data}/100 (45%) · Quy trình {ev.performance.flow}/100 (35%)</p>
+      <p>Quyết định {ev.performance.decision}/10 · Bằng chứng hỗ trợ {ev.performance.support}/10</p>
+      <p>Phát hiện đúng vị trí nhưng sai loại hoặc nguyên nhân được ghi nhận một phần. Báo nhầm làm giảm điểm của phần tương ứng.</p>
+      <h4 className="font-bold">Lỗi thanh toán nghiêm trọng</h4>
+      {ev.performance.critical.map(row => <p key={row.stepNumber}>
+        Bước {row.stepNumber} · {row.reasonCorrect ? 'Đúng nguyên nhân' : row.userFlagged ? 'Phát hiện một phần' : 'Bỏ sót'} — {row.explanation}
+      </p>)}
+    </section>
+
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div className="border-2 border-black bg-white overflow-x-auto">
         <div className="bg-night-navy text-white px-4 py-2 text-xs font-black uppercase">
@@ -456,19 +372,18 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
 
 export const MissionDebrief: React.FC<MissionDebriefProps> = ({
   evaluation,
-  onProceedToMatching,
+  onProceedToMatching, onReflect, progress,
   onRetryMission,
 }) => {
   const isLogistics = evaluation.missionId === 'IND_LOG_COLDCHAIN';
-  const invalid = isLogistics && evaluation.performance.score === null;
-  const [selectedEndurance, setSelectedEndurance] = useState<WorkEnduranceFeeling | null>(null);
+  const invalid = evaluation.performance.score === null;
+  const [answers, setAnswers] = useState<Answers>({});
 
   // Fire subtle confetti celebration once on optimal outcome (safe under JSDOM)
   useEffect(() => {
     if (
       typeof window !== 'undefined' &&
-      evaluation.consequence.severity === 'SUCCESS' &&
-      evaluation.aiTrapVerdict !== 'TRIGGERED_AND_ACCEPTED'
+      evaluation.consequence.severity === 'SUCCESS'
     ) {
       try {
         confetti({
@@ -481,17 +396,17 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
         // Ignore non-canvas test environments (e.g. JSDOM)
       }
     }
-  }, [evaluation.consequence.severity, evaluation.aiTrapVerdict]);
+  }, [evaluation.consequence.severity]);
 
-  const handleSelectEndurance = (feeling: WorkEnduranceFeeling) => {
-    setSelectedEndurance(feeling);
-    telemetryBus.publish('work_endurance_reflected', {
-      mission_id: evaluation.missionId,
-      feeling,
-    });
+  const respond = (activity: Activity, feeling: ActivityInterest | null) => {
+    const next = {...answers};
+    if (feeling) next[activity] = feeling;
+    else delete next[activity];
+    setAnswers(next);
+    onReflect?.(next);
+    telemetryBus.publish('interest_reflected', {mission_id: evaluation.missionId, activity, feeling});
   };
 
-  const selectedOption = ENDURANCE_OPTIONS.find(o => o.feeling === selectedEndurance) || null;
   const { consequence } = evaluation;
 
   const consequenceStyle =
@@ -530,8 +445,8 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                 ĐIỂM HIỆU SUẤT NHIỆM VỤ
               </div>
               <div data-testid={isLogistics ? 'logistics-performance' : undefined} className="tabular-nums text-2xl font-black leading-none mt-0.5">
-                {isLogistics && evaluation.performance.score === null ? 'Không hợp lệ' : (
-                  <>{isLogistics ? evaluation.performance.score : evaluation.scores.composite} <span className="text-xs text-accent">/ 100</span></>
+                {invalid ? 'Không hợp lệ' : (
+                  <>{evaluation.performance.score} <span className="text-xs text-accent">/ 100</span></>
                 )}
               </div>
             </div>
@@ -570,12 +485,15 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
         </div>
       </div>
 
-      {/* BEAT 2 (.stagger-2): AI Trap Audit + Mission-Specific Audit Details */}
+      {/* BEAT 2 (.stagger-2): Advice Review + Mission-Specific Audit Details */}
       <div className="space-y-5 stagger-2">
+        {progress && <p className="font-bold text-sm" role="status">
+          Đã trải nghiệm {progress.completed}/{progress.total} nhiệm vụ. {invalid ? 'Hồ sơ được giữ nguyên.' : 'Hồ sơ đã cập nhật lần nộp hợp lệ mới nhất.'}
+        </p>}
         {invalid && (
           <p role="alert" className="border-l-4 border-live-red bg-red-50 p-3 text-sm">
             Phương án chưa hợp lệ. Lần nộp này chưa được công nhận hoàn thành và không cập nhật hồ sơ hướng nghiệp.
-            Hãy kiểm tra số tấn từng lô, tải trọng xe và sức chứa kho rồi thử lại.
+            {isLogistics ? 'Hãy kiểm tra số tấn từng lô, tải trọng xe và sức chứa kho rồi thử lại.' : 'Hãy thử lại và chốt quyết định phát hành.'}
           </p>
         )}
         {renderAiVerdictBanner(evaluation)}
@@ -590,14 +508,14 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
         )}
       </div>
 
-      {/* BEAT 3 (.stagger-3): Criteria Checklist + 8-Hour/Day Labor Reflection */}
+      {/* BEAT 3 (.stagger-3): Criteria Checklist + Interest Reflection */}
       <div className="space-y-5 stagger-3">
         <div className="space-y-3">
           <h2 className="text-xs font-black uppercase tracking-wider text-black">
             Chi Tiết Đánh Giá Theo Từng Tiêu Chí Nghề Nghiệp (Ẩn Trong Lúc Chơi):
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(isLogistics ? evaluation.performance.criteria : evaluation.criteria).map(crit => (
+            {evaluation.performance.criteria.map(crit => (
               <div
                 key={crit.id}
                 className={`p-4 border-2 bg-white space-y-1.5 ${
@@ -625,67 +543,28 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
           </div>
         </div>
 
-        {/* 8-Hour/Day Labor Endurance Reflection (Replaces behavioral "đọc vị") */}
-        <div
-          hidden={invalid}
-          data-testid="labor-reflection-card"
-          className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 sm:p-5 space-y-3"
-        >
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-accent flex-shrink-0" />
-            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wide text-black">
-              Câu Hỏi Thực Tế Nghề Nghiệp: 8 Tiếng Mỗi Ngày
-            </h2>
-          </div>
-
-          <p className="text-xs sm:text-sm text-neutral-900 leading-relaxed">
-            {isLogistics
-              ? 'Vừa rồi bạn đã tự tay cân tải trọng xe lạnh, đối chiếu nhiệt độ và chấp nhận bài toán đánh đổi tiền thật trong 10 phút. Nếu công việc đi làm chính thức đòi hỏi bạn giải quyết các ca khan hiếm & áp lực giờ giao kiểu này 8 tiếng mỗi ngày, bạn cảm thấy thế nào?'
-              : 'Vừa rồi bạn đã rà từng ô dữ liệu nhỏ và soi lỗ hổng quy trình thanh toán sát giờ mở bán. Nếu công việc đi làm chính thức đòi hỏi sự tỉ mỉ bắt lỗi và chịu trách nhiệm chặn/mở hệ thống như vậy 8 tiếng mỗi ngày, bạn cảm thấy thế nào?'}
+        {!invalid && <section data-testid="labor-reflection-card" className="border-2 border-black p-4 space-y-4">
+          <h2 className="font-black">Bạn cảm thấy thế nào về từng việc vừa làm?</h2>
+          <p className="text-sm">Bạn có thể bỏ qua từng câu hoặc xem hồ sơ ngay. Phản hồi không làm đổi điểm.</p>
+          {questions[evaluation.missionId].map(key => (
+            <fieldset key={key} className="min-w-0">
+              <legend className="font-bold text-sm mb-2">{activities[key].label}</legend>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                {(['EXCITED','UNSURE','NOT_NOW',null] as const).map(value => {
+                  const active = (answers[key] ?? null) === value;
+                  return <button key={value ?? 'skip'} type="button" aria-pressed={active}
+                    onClick={() => respond(key, value)}
+                    className={`text-sm min-h-11 p-2 border border-black focus-visible:outline-4 focus-visible:outline-accent ${active ? 'bg-black text-white' : 'bg-white'}`}>
+                    {value ? interestLabels[value] : 'Bỏ qua'}
+                  </button>;
+                })}
+              </div>
+            </fieldset>
+          ))}
+          <p role="status" className="text-sm" data-testid="labor-reflection-feedback">
+            Đã ghi nhận {Object.keys(answers).length}/{questions[evaluation.missionId].length} phản hồi trong phiên này.
           </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {ENDURANCE_OPTIONS.map(opt => {
-              const isSelected = selectedEndurance === opt.feeling;
-              return (
-                <button
-                  key={opt.feeling}
-                  type="button"
-                  onClick={() => handleSelectEndurance(opt.feeling)}
-                  className={`p-3 border-2 text-left transition-colors ${
-                    isSelected
-                      ? 'border-black bg-black text-white shadow-[3px_3px_0px_0px_#fa9000]'
-                      : 'border-black bg-white hover:bg-soft-gray text-black'
-                  }`}
-                >
-                  <div className="text-xs font-black uppercase">
-                    {opt.label}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 ${
-                      isSelected ? 'text-gray-300' : 'text-muted-gray'
-                    }`}
-                  >
-                    {opt.sublabel}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedOption && (
-            <div
-              data-testid="labor-reflection-feedback"
-              className={`p-3 border-2 text-xs font-bold leading-relaxed ${
-                selectedOption.feeling === 'EXHAUSTED'
-                  ? 'border-accent bg-accent/15 text-black'
-                  : 'border-black bg-soft-gray text-black'
-              }`}
-            >
-              {selectedOption.feedback}
-            </div>
-          )}
-        </div>
+        </section>}
 
         {/* Bottom Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t-2 border-black">
@@ -701,7 +580,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
             onClick={onProceedToMatching}
             className="btn-pill-dark text-sm py-3.5 px-8 bg-black text-white hover:bg-neutral-800 group"
           >
-            <span>XEM HỒ SƠ BIG FIVE / RIASEC &amp; GHÉP NỐI TRƯỜNG ẨN DANH</span>
+            <span>XEM HỒ SƠ TRẢI NGHIỆM &amp; GHÉP NỐI TRƯỜNG ẨN DANH</span>
             <ArrowRight className="w-4 h-4 ml-2 text-accent group-hover:translate-x-1 transition-transform" />
           </button>}
         </div>

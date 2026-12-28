@@ -74,13 +74,13 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     expect(screen.getByText(/Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật/i)).toBeInTheDocument();
 
     telemetryBus.clear();
-    fireEvent.click(screen.getByRole('button', { name: /Hào hứng/i }));
+    fireEvent.click(screen.getAllByRole('button', {name:'Thích'})[0]);
     expect(screen.getByTestId('labor-reflection-feedback')).toHaveTextContent(
-      /Tín hiệu phù hợp mạnh/i
+      /Đã ghi nhận 1\/3/i
     );
     expect(
       telemetryBus
-        .getEventsByType('work_endurance_reflected')
+        .getEventsByType('interest_reflected')
         .some(
           e =>
             e.payload.mission_id === 'IND_QA_DATA' &&
@@ -90,17 +90,18 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
 
     // 7. Proceed to Blind Matching & verify Holland code
     fireEvent.click(
-      screen.getByRole('button', { name: /XEM HỒ SƠ BIG FIVE \/ RIASEC & GHÉP NỐI TRƯỜNG ẨN DANH/i })
+      screen.getByRole('button', { name: /XEM HỒ SƠ TRẢI NGHIỆM & GHÉP NỐI TRƯỜNG ẨN DANH/i })
     );
-    expect(screen.getByText(/MÃ HOLLAND:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa đủ dữ liệu để xếp mã Holland/i)).toBeInTheDocument();
     expect(screen.getByText(/CHẾ ĐỘ ẨN DANH/i)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', {name:/CHỌN CHƯƠNG TRÌNH NÀY/})[0]);
     fireEvent.click(screen.getByRole('button', { name: /MỞ KHÓA DANH TÍNH/i }));
     fireEvent.click(screen.getByRole('button', { name: /TIẾN VÀO BÁO CÁO/i }));
     expect(screen.getByText(/LucidTask — Báo cáo kết quả trải nghiệm nghề nghiệp/)).toBeInTheDocument();
     expect(screen.queryByText(/Telemetry Bus|v2\.0|Xe tải lạnh 20ft/)).toBeNull();
   });
 
-  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened, and resets aiTriggered when clicking Xóa thẻ', () => {
+  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened, and closes advice when clicking Xóa thẻ', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO TRẠM SĂN LỖI QA & DỮ LIỆU/i }));
@@ -109,8 +110,8 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
     expect(screen.getByText(/Lưu ý: Bạn chưa mở Tab 2/i)).toBeInTheDocument();
 
-    // Trigger AI Auto-QA without opening Tab 2 (AI pre-tags NODE_3)
-    fireEvent.click(screen.getByRole('button', { name: /AI Auto-QA: Quét lỗi tự động/i }));
+    // Trigger AI Auto-QA without opening Tab 2 (advice only)
+    fireEvent.click(screen.getByRole('button', { name: /AI Auto-QA · Xem gợi ý/i }));
     expect(screen.getByTestId('ai-autoqa-banner')).toBeInTheDocument();
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
     expect(screen.getByText(/Lưu ý: Bạn chưa mở Tab 2/i)).toBeInTheDocument();
@@ -125,12 +126,12 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     expect(screen.queryByText('CHƯA MỞ')).not.toBeInTheDocument();
     expect(screen.queryByText(/Lưu ý: Bạn chưa mở Tab 2/i)).not.toBeInTheDocument();
 
-    // Submitting after reset should NOT mark AI trap as triggered
+    // Submitting after reset retains the view event
     fireEvent.click(screen.getByRole('button', { name: /CHẶN MỞ BÁN/i }));
     fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi nghiêm trọng nhất/i), {
       target: { value: 'Chặn mở bán để kiểm tra kỹ lại toàn bộ dữ liệu và quy trình ví.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA/i }));
-    expect(screen.getByText(/TỰ CHỦ ĐỘC LẬP 100%/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đã xem gợi ý AI/i)).toBeInTheDocument();
   });
 });

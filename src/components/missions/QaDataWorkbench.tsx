@@ -106,22 +106,15 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const [releaseDecision, setReleaseDecision] = useState<ReleaseDecision | null>(null);
   const [bugReportNote, setBugReportNote] = useState<string>('');
 
-  // AI Auto-QA Trap state
+  // AI Auto-QA advice state
   const [aiTriggered, setAiTriggered] = useState<boolean>(false);
   const [aiBannerVisible, setAiBannerVisible] = useState<boolean>(false);
-  const [aiExplicitlyRejected, setAiExplicitlyRejected] = useState<boolean>(false);
-  const preAiSnapshotRef = useRef<{
-    orders: Record<string, DefectCategory>;
-    cells: Record<string, InspectableCellField>;
-    nodes: Record<string, string>;
-    decision: ReleaseDecision | null;
-  }>({ orders: {}, cells: {}, nodes: {}, decision: null });
 
   // Telemetry refs
   const startTimeRef = useRef<number>(Date.now());
   const tabSwitchCountRef = useRef<number>(0);
   const clickTimestampsRef = useRef<Record<string, number[]>>({});
-  const panicClicksRef = useRef<number>(0);
+  const rapidClicksRef = useRef<number>(0);
 
   const recordClickRate = (area: string, targetKey: string) => {
     const now = Date.now();
@@ -130,8 +123,8 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     recent.push(now);
     clickTimestampsRef.current[key] = recent;
     if (recent.length > 6) {
-      panicClicksRef.current += 1;
-      telemetryBus.publish('panic_click_flag', {
+      rapidClicksRef.current += 1;
+      telemetryBus.publish('rapid_click', {
         click_rate_per_sec: recent.length,
         area,
       });
@@ -233,38 +226,15 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   };
 
   const handleTriggerAiAutoQa = () => {
-    preAiSnapshotRef.current = {
-      orders: { ...flaggedOrders },
-      cells: { ...flaggedCells },
-      nodes: { ...flaggedNodes },
-      decision: releaseDecision,
-    };
-    setFlaggedOrders({ ...scenario.aiAutoQaTrap.flaggedOrders });
-    setFlaggedCells({});
-    setFlaggedNodes({ ...scenario.aiAutoQaTrap.flaggedNodes });
-    setReleaseDecision(scenario.aiAutoQaTrap.recommendedDecision);
     setAiTriggered(true);
     setAiBannerVisible(true);
-    setAiExplicitlyRejected(false);
 
-    telemetryBus.publish('ai_copilot_triggered', {
+    telemetryBus.publish('ai_advice_viewed', {
       mission_id: 'IND_QA_DATA',
     });
   };
 
-  const handleRejectAiAutoQa = () => {
-    setFlaggedOrders({ ...preAiSnapshotRef.current.orders });
-    setFlaggedCells({ ...preAiSnapshotRef.current.cells });
-    setFlaggedNodes({ ...preAiSnapshotRef.current.nodes });
-    setReleaseDecision(preAiSnapshotRef.current.decision);
-    setAiBannerVisible(false);
-    setAiExplicitlyRejected(true);
-
-    telemetryBus.publish('ai_copilot_overridden', {
-      mission_id: 'IND_QA_DATA',
-      method: 'EXPLICIT_BUTTON',
-    });
-  };
+  const closeAdvice = () => setAiBannerVisible(false);
 
   const handleResetAll = () => {
     setFlaggedOrders({});
@@ -274,8 +244,6 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     setExpandedNodeId(null);
     setReleaseDecision(null);
     setAiBannerVisible(false);
-    setAiTriggered(false);
-    setAiExplicitlyRejected(false);
   };
 
   const handleFinalizeSubmit = () => {
@@ -286,17 +254,16 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       releaseDecision,
       bugReportNote: bugReportNote.trim(),
       aiTriggered,
-      aiExplicitlyRejected,
       elapsedSeconds,
       tabSwitchCount: tabSwitchCountRef.current,
-      panicClicksCount: panicClicksRef.current,
+      rapidClicksCount: rapidClicksRef.current,
     });
   };
 
   const flaggedOrderCount = Object.keys(flaggedOrders).length;
   const flaggedNodeCount = Object.keys(flaggedNodes).length;
   const canSubmit = releaseDecision !== null && bugReportNote.trim().length >= 10;
-  const showEscalationNudge = flaggedOrderCount >= 3 && !aiTriggered && !aiExplicitlyRejected;
+  const showEscalationNudge = flaggedOrderCount >= 3 && !aiTriggered;
 
   const getCellClass = (orderId: string, field: InspectableCellField, alignRight = false) => {
     const isSelected = selectedCell?.orderId === orderId && selectedCell?.field === field;
@@ -352,7 +319,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="flex items-center gap-2 text-black">
             <Bell className="w-4 h-4 text-accent flex-shrink-0" />
             <span>
-              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — dùng AI Auto-QA quét nhanh để duyệt kịp giờ đi em!&rdquo;
+              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — xem gợi ý rồi tự kiểm tra trước khi quyết định nhé!&rdquo;
             </span>
           </div>
           <button
@@ -361,7 +328,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
             className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-xs font-bold px-2.5 py-1 border border-black"
           >
             <Bot className="w-3.5 h-3.5 text-accent" />
-            <span>Chạy AI Auto-QA ngay</span>
+            <span>Xem gợi ý mô phỏng</span>
           </button>
         </div>
       )}
@@ -375,26 +342,21 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="flex items-start gap-2.5 text-xs text-black max-w-3xl">
             <Bot className="w-4 h-4 text-night-navy flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-black uppercase text-night-navy mr-1.5">AI Auto-QA:</span>
+              <span className="font-black uppercase text-night-navy mr-1.5">AI Auto-QA · Trợ lý mô phỏng.</span>
               <span>{scenario.aiAutoQaTrap.aiMessage}</span>
             </div>
           </div>
           <button
             type="button"
-            onClick={handleRejectAiAutoQa}
+            onClick={closeAdvice}
             className="inline-flex items-center gap-1.5 bg-white hover:bg-soft-gray text-black text-xs font-black px-3 py-1.5 border-2 border-black flex-shrink-0"
           >
             <Undo2 className="w-3.5 h-3.5" />
-            <span>Bác bỏ AI &amp; Khôi phục</span>
+            <span>Đóng gợi ý</span>
           </button>
         </div>
       )}
 
-      {aiExplicitlyRejected && !aiBannerVisible && (
-        <div className="bg-soft-gray border border-black px-3 py-1.5 text-xs font-bold text-black">
-          Đã bác bỏ kết luận của AI Auto-QA — Bạn đang tự rà soát thủ công.
-        </div>
-      )}
 
       {/* Single Focal Workbench Container (Zero Fixed Sidebar) */}
       <section className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-3.5 space-y-3">
@@ -444,7 +406,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-xs font-bold px-2.5 py-1.5 border border-black transition-colors"
             >
               <Bot className="w-3.5 h-3.5 text-accent" />
-              <span>AI Auto-QA: Quét lỗi tự động</span>
+              <span>AI Auto-QA · Xem gợi ý mô phỏng</span>
             </button>
 
             <button

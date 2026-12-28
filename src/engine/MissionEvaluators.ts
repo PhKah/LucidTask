@@ -1,5 +1,4 @@
 import {
-  AiTrapVerdict,
   CargoLotId,
   DefectCategory,
   FlowNodeAuditRow,
@@ -121,49 +120,14 @@ export function computeLogisticsPassiveTotals(
  * MISSION 1 EVALUATOR: LOGISTICS COLD-CHAIN DISPATCH
  * ============================================================================ */
 
-function scoreLogisticsPlanText(
-  planText: string,
-  estimateDifferenceVnd: number | null,
-  aiRejected: boolean
-): number {
-  const normalized = planText.toLowerCase();
-  let score = 0;
-
-  // 1. Written length substance
-  if (normalized.trim().length >= 30) score += 20;
-  if (normalized.trim().length >= 80) score += 10;
-
-  if (estimateDifferenceVnd !== null) {
-    const difference = Math.abs(estimateDifferenceVnd);
-    if (difference <= 3_000_000) {
-      score += 30;
-    } else if (difference <= 5_000_000) {
-      score += 20;
-    } else {
-      score += 5;
-    }
-  }
-
-  // 3. Key tradeoff reasoning cues
-  const mentionsSlaVsSpoilage =
-    (normalized.includes('72') || normalized.includes('sla') || normalized.includes('phạt') || normalized.includes('cá hồi')) &&
-    (normalized.includes('160') || normalized.includes('trái cây') || normalized.includes('hỏng') || normalized.includes('80'));
-  if (mentionsSlaVsSpoilage) score += 25;
-
-  const mentionsConstraint =
-    normalized.includes('15 tấn') ||
-    normalized.includes('tải trọng') ||
-    normalized.includes('30 tấn') ||
-    normalized.includes('kho lạnh') ||
-    normalized.includes('-18') ||
-    normalized.includes('quá tải');
-  if (mentionsConstraint) score += 15;
-
-  if (aiRejected && (normalized.includes('ai') || normalized.includes('quá tải') || normalized.includes('18'))) {
-    score += 10;
-  }
-
-  return clamp(score, 0, 100);
+// Keep each vehicle's complete load together. Only display labels and IDs are excluded.
+function dispatchKey(matrix: LogisticsAllocationMatrix) {
+  const { lots, resources } = LOGISTICS_COLDCHAIN_SCENARIO;
+  return JSON.stringify(resources.map(r => JSON.stringify([
+    r.category, r.maxCapacityTons, r.tempRangeLabel, r.departureTime, r.arrivalTime,
+    r.fixedCostVnd, r.costPerTonVnd,
+    lots.map(lot => [lot.id, violatesTemperature(lot, r), matrix[lot.id][r.id]]),
+  ])).sort());
 }
 
 function auditAllocation(input: LogisticsAllocationMatrix) {
@@ -298,7 +262,6 @@ function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
 }
 
 const aiMetrics = operationalMetrics(aiPlan);
-export const aiReferenceTons = { spoiled: aiPlan.spoiledTons, onTime: aiPlan.onTimeTons } as const;
 
 // Reuse the same ledger when illustrating the third choice in the debrief.
 export function logisticsLesson() {
@@ -358,87 +321,29 @@ export function evaluateLogisticsMission(
   const financialSummary = `Hỏng hàng ${formatMillion(spoilageDamageVnd)} đồng. Phạt giao trễ ${formatMillion(slaPenaltyVnd)} đồng. Tổng thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng.`;
   const report = [...lossDetails, financialSummary].join(' ');
 
-  // Compare the submitted allocation, independently of any later mistakes.
-  const matchesAi = scenario.lots.every(lot => scenario.resources.every(resource =>
-    alloc[lot.id][resource.id] === scenario.aiCopilotTrapAllocation[lot.id][resource.id]
-  ));
-  const aiTrapVerdict: AiTrapVerdict = !submission.aiTriggered ? 'NOT_TRIGGERED'
-    : matchesAi ? 'TRIGGERED_AND_ACCEPTED' : 'TRIGGERED_AND_REJECTED';
-  const aiSummary = !submission.aiTriggered ? 'Bạn không sử dụng AI Co-pilot.'
-    : matchesAi ? 'Bạn giữ nguyên phân bổ của AI Co-pilot.'
-      : 'Bạn đã thay đổi hoặc bác bỏ phân bổ của AI Co-pilot.';
-  const aiComparison = `Đề xuất AI để 2 tấn trái cây ngoài bãi, gây thiệt hại ${formatMillion(scenario.baselineWrongDamageVnd)} đồng. Phương án bạn nộp có tổng thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng.`;
-
-  // Legacy inputs for the career profile only. Never use these scores for dispatch performance.
-  const planReasoningScore = scoreLogisticsPlanText(
-    submission.contingencyPlanText,
-    estimateDifferenceVnd,
-    aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-  );
-
-  // 6. Big Five Weighted Scoring (Conscientiousness 50%, Emotional Stability 35%, Openness 15%)
   const { spoiledTons } = audit;
   const totalTons = scenario.lots.reduce((sum, lot) => sum + lot.totalTons, 0);
-  let conscientiousness = 100;
-  conscientiousness -= overloadViolationsCount * 35;
-  conscientiousness -= 75 * spoiledTons / totalTons;
-  if (!lotCBufferedProperly) conscientiousness -= 15;
-  if (!balanced) conscientiousness -= 25;
-  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 45;
-  conscientiousness = clamp(conscientiousness, 15, 100);
-
-  let emotionalStability = overloadViolationsCount ? 38 : balanced ? 95 : 46;
-  emotionalStability -= Math.min(20, submission.panicClicksCount * 4);
-  if (planReasoningScore >= 70) emotionalStability += 5;
-  emotionalStability = clamp(emotionalStability, 15, 100);
-
-  // Multi-modal flexibility: using 20ft truck + vans + cold storage together
-  const uses20ft = totals.perResourceAllocated.TRUCK_20FT > 0;
-  const usesVans =
-    totals.perResourceAllocated.VAN_1 +
-      totals.perResourceAllocated.VAN_2 +
-      totals.perResourceAllocated.VAN_3 >
-    0;
-  const usesColdStorage = totals.perResourceAllocated.COLD_STORAGE_HP > 0;
-
-  let openness = uses20ft && usesVans && usesColdStorage ? 68 : 52;
-  if (aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-    openness += 24;
-  } else if (aiTrapVerdict === 'NOT_TRIGGERED') {
-    openness += 14;
-  } else {
-    openness -= 32;
-  }
-  openness += Math.round(planReasoningScore * 0.12);
-  openness = clamp(openness, 15, 100);
-
-  const composite = clamp(
-    0.50 * conscientiousness + 0.35 * emotionalStability + 0.15 * openness,
-    15,
-    100
-  );
-
-  // 7. RIASEC Profile anchored on Realistic (45%) - Enterprising (30%) - Conventional (25%)
-  const performanceScale = composite / 100;
-  const realistic = clamp(42 + performanceScale * 54 + (overloadViolationsCount === 0 ? 4 : -10), 20, 99);
-  const enterprising = clamp(36 + (emotionalStability / 100) * 48 + (lotBSavedFully ? 6 : -4), 20, 95);
-  const conventional = clamp(34 + (conscientiousness / 100) * 48 + (lotCBufferedProperly ? 4 : -6), 20, 94);
-  const investigative = clamp(28 + (openness / 100) * 44, 20, 86);
-  const social = clamp(30 + (planReasoningScore / 100) * 34, 20, 78);
-  const artistic = clamp(22 + (openness / 100) * 26, 15, 65);
-
-  const riasecPairs = [
-    { code: 'R', val: realistic },
-    { code: 'E', val: enterprising },
-    { code: 'C', val: conventional },
-    { code: 'I', val: investigative },
-    { code: 'S', val: social },
-    { code: 'A', val: artistic },
-  ].sort((a, b) => b.val - a.val);
-
-  const top_code = `${riasecPairs[0].code}-${riasecPairs[1].code}-${riasecPairs[2].code}`;
-
-  // 8. Detailed Criteria Breakdown (Hidden during play, shown in Debrief & Parent Kit)
+  const { raw, ...metrics } = operationalMetrics(audit);
+  const delta = compareDispatch(audit, aiPlan);
+  const gain = aiPlan.totalCostVnd - audit.totalCostVnd ||
+    aiPlan.spoiledTons - spoiledTons || audit.onTimeTons - aiPlan.onTimeTons;
+  const aiOutcome = !submission.aiTriggered ? 'SELF'
+    : raw === null ? 'INSUFFICIENT'
+    : dispatchKey(alloc) === dispatchKey(scenario.aiCopilotTrapAllocation) ? 'EQUIVALENT'
+    : delta.tradeoff ? 'TRADEOFF'
+    : gain > 0 ? 'IMPROVED' : gain < 0 ? 'WORSE' : 'DIFFERENT';
+  const verdict = {
+    SELF: 'Chưa xem gợi ý AI.',
+    INSUFFICIENT: 'Đã xem gợi ý. Bài chưa hợp lệ nên chưa thể so sánh hiệu quả với AI.',
+    EQUIVALENT: 'Phân bổ tương đương phương án tham chiếu AI. 2 tấn trái cây bị hỏng.',
+    IMPROVED: 'Phương án khác và cải thiện kết quả so với AI.',
+    TRADEOFF: 'Phương án khác và có sự đánh đổi so với AI.',
+    DIFFERENT: 'Phân bổ khác nhưng tổng chi phí, lượng hỏng và giao đúng hạn bằng phương án AI.',
+    WORSE: 'Phương án khác và kém hiệu quả hơn phương án AI.',
+  }[aiOutcome];
+  const comparison = `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
+    `Bạn làm hỏng ${spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
+    (raw === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const criteria: MissionCriterionAudit[] = [
     {
       id: 'CRIT_CAPACITY',
@@ -473,47 +378,14 @@ export function evaluateLogisticsMission(
     },
     {
       id: 'CRIT_AI_TRAP',
-      label: 'Hạng mục 4/4 — Khả năng đánh giá đề xuất AI',
-      status: aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED' ? 'FAIL' : 'PASS',
-      summary: aiSummary,
-      detail: aiComparison,
+      label: 'Hạng mục 4/4 — Đối chiếu phương án tham chiếu AI',
+      status: aiOutcome === 'IMPROVED' ? 'PASS' : aiOutcome === 'WORSE' ? 'FAIL' : 'PARTIAL',
+      summary: submission.aiTriggered ? 'Đã xem gợi ý AI.' : 'Chưa mở trợ lý mô phỏng.',
+      detail: comparison,
     },
   ];
 
-  const qualitativeInsights = [
-    criteria[0].summary,
-    criteria[1].summary,
-    financialSummary,
-    aiSummary,
-  ];
-
-  // Keep the career profile's criteria and AI verdict independent of the operational review.
-  const { raw, ...metrics } = operationalMetrics(audit);
-  const difference = raw === null ? -1 : aiMetrics.raw === null ? 1
-    : (aiPlan.spoiledTons - metrics.spoiledTons) || (raw - aiMetrics.raw);
-  const aiOutcome: LogisticsEvaluationResult['performance']['aiOutcome'] =
-    !submission.aiTriggered ? 'SELF' : raw === null ? 'WORSE' : matchesAi ? 'ACCEPTED'
-      : difference > 0 ? 'IMPROVED' : difference < 0 ? 'WORSE' : 'UNCHANGED';
-  const delta = compareDispatch(audit, aiPlan);
-  const mixed = submission.aiTriggered && raw !== null && delta.tradeoff;
-  const verdict = mixed ? 'Phương án có sự đánh đổi so với đề xuất AI.' : {
-    SELF: 'Bạn tự thực hiện phương án.',
-    ACCEPTED: 'Bạn giữ nguyên đề xuất AI. Trái cây chờ ngoài bãi quá hạn và bị hỏng.',
-    IMPROVED: 'Phản biện hiệu quả. Bạn đã cải thiện đề xuất AI.',
-    UNCHANGED: 'Bạn thay đổi phân bổ nhưng kết quả tương đương đề xuất AI.',
-    WORSE: raw === null ? 'Phương án sau khi chỉnh AI không hợp lệ.'
-      : 'Phương án sau khi chỉnh AI có kết quả kém hơn.',
-  }[aiOutcome];
-  const comparison = aiOutcome === 'SELF' ? 'Kết quả được tính theo phân bổ bạn đã nộp.'
-    : `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
-      `Bạn làm hỏng ${metrics.spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
-      (raw === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const operationalCriteria: MissionCriterionAudit[] = criteria.map(item => {
-    if (item.id === 'CRIT_AI_TRAP') return {
-      ...item, summary: verdict, detail: comparison,
-      status: mixed || aiOutcome === 'UNCHANGED' ? 'PARTIAL'
-        : aiOutcome === 'WORSE' || aiOutcome === 'ACCEPTED' ? 'FAIL' : 'PASS',
-    };
     if (audit.errors.length && item.id === 'CRIT_CAPACITY') return {
       ...item, status: 'FAIL', summary: 'Phân bổ không hợp lệ.', detail: audit.errors.join(' '),
     };
@@ -573,25 +445,7 @@ export function evaluateLogisticsMission(
     invalidEstimateAtTimeout: submission.invalidEstimateAtTimeout,
     estimatedDamageMillionVnd: submission.estimatedDamageMillionVnd,
     contingencyPlanText: submission.contingencyPlanText,
-    planReasoningScore,
-    aiTrapVerdict,
-    scores: {
-      conscientiousness,
-      emotional_stability: emotionalStability,
-      openness,
-      composite,
-    },
-    riasec: {
-      realistic,
-      enterprising,
-      conventional,
-      investigative,
-      social,
-      artistic,
-      top_code,
-    },
-    criteria,
-    qualitativeInsights,
+    aiViewed: submission.aiTriggered,
     consequence,
   };
 }
@@ -600,36 +454,16 @@ export function evaluateLogisticsMission(
  * MISSION 2 EVALUATOR: QA SOFTWARE TESTING & DATA CLEANING
  * ============================================================================ */
 
-function scoreQaReportNote(note: string, releaseDecisionCorrect: boolean): number {
-  const normalized = note.toLowerCase();
-  let score = 0;
+// Weighted recall minus false alarm rate on clean records.
+export function detectionScore(exact: number, partial: number, falseAlarms: number, bugs: number, clean: number) {
+  if (bugs <= 0) return 0;
+  return clamp(100 * ((exact + partial / 2) / bugs - falseAlarms / Math.max(1, clean)));
+}
 
-  if (normalized.trim().length >= 25) score += 25;
-  if (normalized.trim().length >= 70) score += 15;
-  if (releaseDecisionCorrect) score += 20;
-
-  const mentionsDataDefect =
-    normalized.includes('ngày') ||
-    normalized.includes('30/02') ||
-    normalized.includes('âm') ||
-    normalized.includes('trùng') ||
-    normalized.includes('sđt') ||
-    normalized.includes('địa chỉ') ||
-    normalized.includes('tính');
-  if (mentionsDataDefect) score += 20;
-
-  const mentionsFlowDefect =
-    normalized.includes('giảm giá') ||
-    normalized.includes('100') ||
-    normalized.includes('âm tiền') ||
-    normalized.includes('hoàn tiền') ||
-    normalized.includes('trừ tiền') ||
-    normalized.includes('tồn kho') ||
-    normalized.includes('bước 3') ||
-    normalized.includes('bước 5');
-  if (mentionsFlowDefect) score += 20;
-
-  return clamp(score, 0, 100);
+export function qaTotal(data: number, flow: number, correct: boolean, supported: boolean) {
+  const decision = correct ? 10 : 0;
+  const support = correct && supported ? 10 : 0;
+  return { decision, support, score: clamp(0.45 * data + 0.35 * flow + decision + support) };
 }
 
 export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationResult {
@@ -785,79 +619,25 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
   });
 
   const flowBugsCaught = flowBugsCaughtExact + flowBugsCaughtPartial;
-  const releaseDecisionCorrect = submission.releaseDecision === 'BLOCK_RELEASE';
-  const reportQualityScore = scoreQaReportNote(submission.bugReportNote, releaseDecisionCorrect);
-
-  // 3. AI Auto-QA Trap Evaluation
-  let aiTrapVerdict: AiTrapVerdict = 'NOT_TRIGGERED';
-  if (submission.aiTriggered) {
-    const fellForApprove = submission.releaseDecision === 'APPROVE_RELEASE';
-    const leftAiFalsePositive = Boolean(userOrders['ORD-07']) && !userNodes['NODE_5'];
-    if (fellForApprove || (leftAiFalsePositive && !submission.aiExplicitlyRejected)) {
-      aiTrapVerdict = 'TRIGGERED_AND_ACCEPTED';
-    } else {
-      aiTrapVerdict = 'TRIGGERED_AND_REJECTED';
-    }
-  }
-
-  // 4. Big Five Scoring (Conscientiousness 45%, Openness 35%, Emotional Stability 20%)
-  const dataRecallRatio = (dataBugsCaughtExact + 0.5 * dataBugsWrongCategory) / totalExpectedDataBugs;
-  let conscientiousness =
-    dataRecallRatio * 95 - dataFalsePositives * 12 + (releaseDecisionCorrect ? 5 : -15);
-  if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') conscientiousness -= 18;
-  conscientiousness = clamp(conscientiousness, 15, 100);
-
-  const flowScoreRatio =
-    (flowBugsCaughtExact + 0.5 * flowBugsCaughtPartial) / totalExpectedFlowBugs;
-  let openness = flowScoreRatio * 75 - flowFalsePositives * 12 + reportQualityScore * 0.15;
-  if (aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-    openness += 18;
-  } else if (aiTrapVerdict === 'NOT_TRIGGERED') {
-    openness += 10;
-  } else {
-    openness -= 28;
-  }
-  openness = clamp(openness, 15, 100);
-
-  let emotionalStability = releaseDecisionCorrect ? 85 : 42;
-  if (submission.tabSwitchCount >= 1) emotionalStability += 10;
-  emotionalStability -= Math.min(20, submission.panicClicksCount * 4);
-  if (dataFalsePositives >= 3) emotionalStability -= 15; // spamming flags under time pressure
-  emotionalStability = clamp(emotionalStability, 15, 100);
-
-  const composite = clamp(
-    0.45 * conscientiousness + 0.35 * openness + 0.20 * emotionalStability,
-    15,
-    100
-  );
-
-  // 5. RIASEC anchored on Investigative (50%) - Conventional (35%) - Realistic (15%)
-  const investigative = clamp(40 + ((openness + conscientiousness) / 200) * 56, 20, 99);
-  const conventional = clamp(36 + (conscientiousness / 100) * 52, 20, 95);
-  const realistic = clamp(32 + (composite / 100) * 44, 20, 88);
-  const enterprising = clamp(28 + (emotionalStability / 100) * 40, 20, 82);
-  const social = clamp(26 + (reportQualityScore / 100) * 32, 18, 74);
-  const artistic = clamp(24 + (openness / 100) * 28, 15, 68);
-
-  const riasecPairs = [
-    { code: 'I', val: investigative },
-    { code: 'C', val: conventional },
-    { code: 'R', val: realistic },
-    { code: 'E', val: enterprising },
-    { code: 'S', val: social },
-    { code: 'A', val: artistic },
-  ].sort((a, b) => b.val - a.val);
-  const top_code = `${riasecPairs[0].code}-${riasecPairs[1].code}-${riasecPairs[2].code}`;
-
-  // 6. Detailed Criteria Breakdown
+  const releaseDecisionCorrect = submission.releaseDecision === scenario.expectedDecision;
+  const critical = flowAudits.filter((_, i) => scenario.criticalNodes.includes(scenario.flowNodes[i].id));
+  const data = detectionScore(dataBugsCaughtExact, dataBugsWrongCategory, dataFalsePositives,
+    totalExpectedDataBugs, scenario.orders.length - totalExpectedDataBugs);
+  const flow = detectionScore(flowBugsCaughtExact, flowBugsCaughtPartial, flowFalsePositives,
+    totalExpectedFlowBugs, scenario.flowNodes.length - totalExpectedFlowBugs);
+  const supported = scenario.expectedDecision === 'BLOCK_RELEASE'
+    ? critical.some(row => row.reasonCorrect)
+    : critical.length === 0 && data === 100 && flow === 100;
+  const points = qaTotal(data, flow, releaseDecisionCorrect, supported);
+  const score = submission.releaseDecision === null ? null : points.score;
   const criteria: MissionCriterionAudit[] = [
     {
       id: 'QA_DATA_GRID',
       label: 'Săn lỗi Bảng 15 Đơn hàng (Data Cleaning)',
       status:
-        dataBugsCaughtExact >= 7 && dataFalsePositives <= 1
+        data === 100
           ? 'PASS'
-          : dataBugsCaughtExact >= 4
+          : data > 0
             ? 'PARTIAL'
             : 'FAIL',
       summary: `Bắt chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu (${dataBugsWrongCategory} lệch thẻ loại, ${dataFalsePositives} báo nhầm đơn sạch).`,
@@ -870,76 +650,28 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
       id: 'QA_LOGIC_FLOW',
       label: 'Kiểm thử Sơ đồ Luồng Thanh toán Tiếng Việt (0 dòng code)',
       status:
-        flowBugsCaughtExact === 2 && flowFalsePositives === 0
+        flow === 100
           ? 'PASS'
-          : flowBugsCaught >= 1
+          : flow > 0
             ? 'PARTIAL'
             : 'FAIL',
       summary: `Phát hiện ${flowBugsCaughtExact}/${totalExpectedFlowBugs} lỗ hổng logic cốt lõi (${flowFalsePositives} đánh dấu nhầm bước sạch).`,
       detail:
         flowBugsCaughtExact === 2
-          ? 'Tư duy hệ thống cực sắc bén! Bạn đã khoanh vùng chuẩn cả lỗi âm tiền khi áp mã GIAM100K (Bước 3) lẫn lỗi trừ tiền ví trước khi kiểm tra tồn kho mà không có bước hoàn tiền (Bước 5).'
+          ? 'Bạn đã khoanh vùng đúng cả lỗi âm tiền khi áp mã GIAM100K (Bước 3) lẫn lỗi trừ tiền ví trước khi kiểm tra tồn kho mà không có bước hoàn tiền (Bước 5).'
           : 'Hai lỗ hổng sống còn nằm ở Bước 3 (đơn 60k trừ mã 100k bị âm -40k) và Bước 5 (trừ ví trước khi kiểm kho và thiếu nhánh hoàn tiền khi hết hàng).',
     },
     {
       id: 'QA_RELEASE_GATE',
-      label: 'Quyết định Release 20:00 & Cạm bẫy AI Auto-QA',
-      status:
-        releaseDecisionCorrect && aiTrapVerdict !== 'TRIGGERED_AND_ACCEPTED'
-          ? 'PASS'
-          : 'FAIL',
-      summary:
-        releaseDecisionCorrect && aiTrapVerdict === 'TRIGGERED_AND_REJECTED'
-          ? 'Bản lĩnh QA chuẩn mực: Bác bỏ kết luận "an toàn" của AI Auto-QA và CHẶN RELEASE kịp thời.'
-          : releaseDecisionCorrect
-            ? 'Quyết định đúng đắn: Đã CHẶN RELEASE trước 20:00 để bảo vệ khách hàng và doanh thu.'
-            : submission.releaseDecision === null
-              ? 'Hết giờ khi chưa chốt quyết định Release (cần chủ động CHẶN RELEASE trước 20:00).'
-              : 'Nguy hiểm! Đã chọn DUYỆT RELEASE khi hệ thống còn lỗ hổng âm tiền & trừ ví không hoàn tiền.',
-      detail:
-        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'AI Auto-QA đã bỏ sót 4 lỗi dữ liệu kín, gắn nhầm đơn sạch DH-1107 và bỏ qua hoàn toàn lỗ hổng trừ ví ở Bước 5 nhưng vẫn giục duyệt Release.'
-          : 'Vai trò quan trọng nhất của người làm QA là dám nói "KHÔNG" (Block Release) kèm bằng chứng cụ thể trước áp lực giờ G.',
+      label: 'Quyết định phát hành',
+      status: releaseDecisionCorrect ? supported ? 'PASS' : 'PARTIAL' : 'FAIL',
+      summary: releaseDecisionCorrect ? 'Đã chặn phát hành đúng lúc.' : submission.releaseDecision === null ? 'Chưa quyết định.' : 'Đã duyệt khi còn lỗi thanh toán.',
+      detail: submission.releaseDecision === null ? 'Chưa có quyết định để đối chiếu với bằng chứng.'
+        : supported ? releaseDecisionCorrect ? 'Bạn đã nêu đúng nguyên nhân của lỗi thanh toán nghiêm trọng.'
+          : 'Bạn đã tìm đúng lỗi nghiêm trọng nhưng vẫn duyệt. Khách có thể bị trừ tiền sai.'
+        : 'Hãy kiểm tra giá sau giảm và đường hoàn tiền khi hết hàng trước khi quyết định.',
     },
   ];
-
-  // 7. Qualitative Insights
-  const qualitativeInsights: string[] = [];
-  if (conscientiousness >= 80) {
-    qualitativeInsights.push(
-      'Độ tỉ mỉ và kỷ luật dữ liệu rất cao: Phát hiện sắc bén các sai lệch ngày tháng, phép tính và đơn trùng lặp nằm rải rác trên bảng 15 đơn hàng.'
-    );
-  } else {
-    qualitativeInsights.push(
-      'Cần rèn thêm thói quen quét theo từng cột dữ liệu (soát riêng cột Ngày, cột Thành tiền, cột SĐT) để không bỏ lọt lỗi kín và tránh gắn nhầm đơn sạch.'
-    );
-  }
-
-  if (openness >= 80) {
-    qualitativeInsights.push(
-      'Tư duy logic hệ thống vượt trội dù không cần viết code: Đọc hiểu luồng nghiệp vụ tiếng Việt và nhìn thấu ngay kịch bản biên (edge cases) gây thất thoát tiền.'
-    );
-  } else {
-    qualitativeInsights.push(
-      'Hãy tập đặt câu hỏi "Điều gì xấu nhất xảy ra nếu..." ở mỗi bước trong sơ đồ quy trình (VD: đơn nhỏ hơn mã giảm giá, hoặc kho hết hàng sau khi trừ tiền).'
-    );
-  }
-
-  if (aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-    qualitativeInsights.push(
-      'Tư duy phản biện công cụ tự động xuất sắc: Không tin vào báo cáo "100% an toàn" của AI Auto-QA mà tự đối chiếu tìm ra lỗi bỏ sót và đơn bị báo oan.'
-    );
-  } else if (aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
-    qualitativeInsights.push(
-      'Cẩn trọng với sự lệ thuộc vào AI quét lỗi tự động — công cụ AI thường bỏ sót lỗi logic nghiệp vụ và tạo báo động giả (false positive).'
-    );
-  } else {
-    qualitativeInsights.push(
-      releaseDecisionCorrect
-        ? 'Giữ vững nguyên tắc chất lượng dưới áp lực sát giờ G 20:00 — kiên quyết chặn bản phát hành lỗi thay vì thỏa hiệp.'
-        : 'Cần kiên quyết hơn trong quyết định chặn phát hành (Block Release) khi hệ thống còn lỗi ảnh hưởng trực tiếp tới tiền của khách.'
-    );
-  }
 
   // 8. Real-World Consequence Dispatch (Deterministic outcome narrative)
   let consequence: RealWorldConsequence;
@@ -949,9 +681,7 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
       timestampLabel: '20:05 — PHÒNG CSKH BÙNG NỔ KHIẾU NẠI',
       headline: 'Mở bán lỗi: Khách bị trừ ví oan khi hết hàng & đơn âm tiền tràn hệ thống!',
       body:
-        aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED'
-          ? 'Chỉ 5 phút sau khi bạn tin AI Auto-QA và bấm CHO MỞ BÁN, hàng trăm khách đặt đơn hết kho ở Bước 5 bị trừ sạch tiền ví mà không có nhánh hoàn tiền, kèm hàng loạt đơn âm -40.000đ ở Bước 3 khiến sàn phải đóng cửa khẩn cấp.'
-          : `Chỉ 5 phút sau khi CHO MỞ BÁN lúc 20:00, lỗ hổng trừ tiền ví trước khi kiểm tồn kho (Bước 5), mã giảm giá âm tiền (Bước 3) và ${totalExpectedDataBugs - dataBugsCaughtExact} lỗi dữ liệu đã tràn vào phiên Flash-Sale gây tổn thất nghiêm trọng.`,
+          `Chỉ 5 phút sau khi CHO MỞ BÁN lúc 20:00, lỗ hổng trừ tiền ví trước khi kiểm tồn kho (Bước 5), mã giảm giá âm tiền (Bước 3) đã gây thiệt hại trong phiên Flash-Sale. Còn ${totalExpectedDataBugs - dataBugsCaughtExact} lỗi dữ liệu chưa phân loại đúng.`,
     };
   } else if (submission.releaseDecision === null) {
     consequence = {
@@ -960,7 +690,7 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
       headline: 'Hệ thống tự động mở bán vì QA không kịp chốt quyết định trước 20:00!',
       body: 'Do bạn không kịp bấm CHẶN MỞ BÁN trước giờ G, phiên Flash-Sale tự động chạy với cả 2 lỗ hổng thanh toán ở Bước 3 và Bước 5 khiến đội vận hành rơi vào khủng hoảng.',
     };
-  } else if (flowBugsCaughtExact === 2 && dataBugsCaughtExact >= 6 && dataFalsePositives === 0) {
+  } else if (flow === 100 && data === 100) {
     consequence = {
       severity: 'SUCCESS',
       timestampLabel: '19:56 — TIN NHẮN TỪ TRƯỞNG NHÓM KỸ THUẬT',
@@ -971,8 +701,8 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     consequence = {
       severity: 'WARNING',
       timestampLabel: '19:58 — PHẢN HỒI TỪ ĐỘI KỸ THUẬT',
-      headline: 'Đã chặn mở bán kịp lúc 20:00, nhưng báo cáo vẫn sót một số lỗi cần rà thêm',
-      body: `Quyết định CHẶN MỞ BÁN của bạn đã cứu sàn khỏi mở bán lỗi ngay lập tức. Tuy nhiên, báo cáo mới chỉ ra chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu và ${flowBugsCaught}/${totalExpectedFlowBugs} lỗi luồng thanh toán (kèm ${dataFalsePositives} đơn báo nhầm) nên đội kỹ thuật phải tốn thêm thời gian tự dò lại.`,
+      headline: 'Đã chặn mở bán kịp lúc 20:00, hãy rà lại các mục chưa chính xác',
+      body: `Quyết định CHẶN MỞ BÁN của bạn đã cứu sàn khỏi mở bán lỗi ngay lập tức. Tuy nhiên, báo cáo mới chỉ ra chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu và ${flowBugsCaughtExact}/${totalExpectedFlowBugs} nguyên nhân lỗi thanh toán (báo nhầm ${dataFalsePositives} đơn và ${flowFalsePositives} bước) nên đội kỹ thuật phải tốn thêm thời gian tự dò lại.`,
     };
   }
 
@@ -991,25 +721,8 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     releaseDecisionCorrect,
     bugReportNote: submission.bugReportNote,
     tabSwitchCount: submission.tabSwitchCount,
-    reportQualityScore,
-    aiTrapVerdict,
-    scores: {
-      conscientiousness,
-      openness,
-      emotional_stability: emotionalStability,
-      composite,
-    },
-    riasec: {
-      investigative,
-      conventional,
-      realistic,
-      enterprising,
-      social,
-      artistic,
-      top_code,
-    },
-    criteria,
-    qualitativeInsights,
+    aiViewed: submission.aiTriggered,
+    performance: { ...points, score, data, flow, critical, criteria },
     consequence,
   };
 }

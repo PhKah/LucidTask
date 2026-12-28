@@ -5,10 +5,6 @@
 
 export type MissionId = 'IND_LOG_COLDCHAIN' | 'IND_QA_DATA';
 
-export type AiTrapVerdict =
-  | 'NOT_TRIGGERED'
-  | 'TRIGGERED_AND_REJECTED'
-  | 'TRIGGERED_AND_ACCEPTED';
 
 export interface MissionCriterionAudit {
   id: string;
@@ -91,10 +87,9 @@ export interface LogisticsSubmission {
   estimatedDamageMillionVnd: number | null;
   contingencyPlanText: string;
   aiTriggered: boolean;
-  aiExplicitlyRejected: boolean;
   elapsedSeconds: number;
   editCount: number;
-  panicClicksCount: number;
+  rapidClicksCount: number;
 }
 
 export interface VehicleAuditRow {
@@ -135,7 +130,7 @@ export interface LogisticsEvaluationResult {
     optimalCostVnd: number;
     aiCostVnd: number;
     criteria: MissionCriterionAudit[];
-    aiOutcome: 'SELF' | 'ACCEPTED' | 'IMPROVED' | 'UNCHANGED' | 'WORSE';
+    aiOutcome: 'SELF' | 'EQUIVALENT' | 'IMPROVED' | 'DIFFERENT' | 'WORSE' | 'TRADEOFF' | 'INSUFFICIENT';
     aiSummary: string;
     aiComparison: string;
   };
@@ -167,25 +162,7 @@ export interface LogisticsEvaluationResult {
   invalidEstimateAtTimeout?: boolean;
   estimatedDamageMillionVnd?: number | null;
   contingencyPlanText?: string;
-  planReasoningScore: number; // 0 - 100
-  aiTrapVerdict: AiTrapVerdict;
-  scores: {
-    conscientiousness: number;
-    emotional_stability: number;
-    openness: number;
-    composite: number;
-  };
-  riasec: {
-    realistic: number;
-    enterprising: number;
-    conventional: number;
-    investigative: number;
-    social: number;
-    artistic: number;
-    top_code: string;
-  };
-  criteria: MissionCriterionAudit[];
-  qualitativeInsights: string[];
+  aiViewed: boolean;
   consequence: RealWorldConsequence;
 }
 
@@ -248,6 +225,8 @@ export interface QaDataScenario {
   durationMinutes: number;
   currentClock: string;
   releaseDeadline: string;
+  expectedDecision: ReleaseDecision;
+  criticalNodes: string[];
   contextStory: string;
   objectives: string[];
   rules: DefectRule[];
@@ -269,10 +248,9 @@ export interface QaSubmission {
   releaseDecision: ReleaseDecision | null;
   bugReportNote: string;
   aiTriggered: boolean;
-  aiExplicitlyRejected: boolean;
   elapsedSeconds: number;
   tabSwitchCount: number;
-  panicClicksCount: number;
+  rapidClicksCount: number;
 }
 
 export interface OrderAuditRow {
@@ -308,25 +286,16 @@ export interface QaEvaluationResult {
   releaseDecisionCorrect: boolean;
   bugReportNote?: string;
   tabSwitchCount?: number;
-  reportQualityScore: number; // 0 - 100
-  aiTrapVerdict: AiTrapVerdict;
-  scores: {
-    conscientiousness: number;
-    openness: number;
-    emotional_stability: number;
-    composite: number;
+  aiViewed: boolean;
+  performance: {
+    score: number | null;
+    data: number;
+    flow: number;
+    decision: number;
+    support: number;
+    critical: FlowNodeAuditRow[];
+    criteria: MissionCriterionAudit[];
   };
-  riasec: {
-    investigative: number;
-    conventional: number;
-    realistic: number;
-    enterprising: number;
-    social: number;
-    artistic: number;
-    top_code: string;
-  };
-  criteria: MissionCriterionAudit[];
-  qualitativeInsights: string[];
   consequence: RealWorldConsequence;
 }
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { compareDispatch, logisticsLesson, evaluateLogisticsMission, computeLogisticsPassiveTotals } from '../../src/engine/MissionEvaluators';
 import { ScoringEngine } from '../../src/engine/ScoringEngine';
 import { createEmptyLogisticsAllocation, optimalAllocation, LOGISTICS_COLDCHAIN_SCENARIO as scenario } from '../../src/registry/logistics_coldchain/scenario';
-import programs from '../../src/registry/logistics_coldchain/programs.json';
 import type { LogisticsAllocationMatrix, LogisticsSubmission } from '../../src/types/mission';
 
 const ai = scenario.aiCopilotTrapAllocation;
@@ -12,8 +11,8 @@ Object.assign(mixed.LOT_A, { TRUCK_20FT: 12, COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 
 function evaluate(allocation: LogisticsAllocationMatrix, extra: Partial<LogisticsSubmission> = {}) {
   return evaluateLogisticsMission({
     allocation, estimatedDamageMillionVnd: null, contingencyPlanText: 'Kiểm tra phương án điều phối',
-    aiTriggered: true, aiExplicitlyRejected: false, elapsedSeconds: 120, editCount: 3,
-    panicClicksCount: 0, ...extra,
+    aiTriggered: true, elapsedSeconds: 120, editCount: 3,
+    rapidClicksCount: 0, ...extra,
   });
 }
 
@@ -25,7 +24,7 @@ describe('Logistics operational performance', () => {
     expect(result.totalFinancialDamageVnd).toBe(286e6);
     expect(result.transportAndStorageCostVnd).toBe(33e6);
     expect(result.performance).toMatchObject({
-      totalCostVnd: 319e6, score: 66, aiOutcome: 'IMPROVED',
+      totalCostVnd: 319e6, score: 66, aiOutcome: 'TRADEOFF',
       aiSummary: expect.stringContaining('đánh đổi'),
     });
     expect(result.performance.aiComparison).toContain('Tổng chi phí tăng 127,5 triệu');
@@ -43,7 +42,7 @@ describe('Logistics operational performance', () => {
 
   it.each([
     [optimalAllocation, 72, 34.5, 106.5, 0, 40, 100, 'IMPROVED'],
-    [ai, 160, 31.5, 191.5, 2, 40, 76, 'ACCEPTED'],
+    [ai, 160, 31.5, 191.5, 2, 40, 76, 'EQUIVALENT'],
     [mixed, 696, 33, 729, 4, 37, 53, 'WORSE'],
   ] as const)('checks actual costs and score for %j', (allocation, damage, cost, total, spoiled, onTime, score, aiOutcome) => {
     const result = evaluate(allocation);
@@ -58,7 +57,7 @@ describe('Logistics operational performance', () => {
     expect(result.performance.delivery).toBeCloseTo(onTime / 40 * 100, 10);
     expect(result.performance.actualOnTimePercent).toBeCloseTo(onTime / 42 * 100, 10);
     const independent = evaluate(allocation, {
-      aiTriggered: false, estimatedDamageMillionVnd: damage, panicClicksCount: 20,
+      aiTriggered: false, estimatedDamageMillionVnd: damage, rapidClicksCount: 20,
       contingencyPlanText: 'AI phạt SLA cá hồi trái cây kho lạnh '.repeat(5),
     });
     expect(independent.performance.score).toBe(score);
@@ -146,18 +145,18 @@ describe('Logistics operational performance', () => {
     x.LOT_A.VAN_1++;
     x.LOT_B.TRUCK_20FT++;
     x.LOT_B.VAN_1--;
-    expect(evaluate(x).performance.aiOutcome).toBe('UNCHANGED');
+    expect(evaluate(x).performance.aiOutcome).toBe('DIFFERENT');
     const bad = structuredClone(optimalAllocation);
     bad.LOT_A.TRUCK_20FT++;
     bad.LOT_A.VAN_1--;
-    expect(evaluate(bad).performance.aiOutcome).toBe('WORSE');
+    expect(evaluate(bad).performance.aiOutcome).toBe('INSUFFICIENT');
     const moreCost = structuredClone(optimalAllocation);
     moreCost.LOT_A.TRUCK_20FT -= 3;
     moreCost.LOT_A.COLD_STORAGE_HP += 3;
     const full = evaluate(moreCost).performance;
     expect(full.score).not.toBeNull();
     expect(full.totalCostVnd).toBe(219e6);
-    expect(full.aiOutcome).toBe('IMPROVED');
+    expect(full.aiOutcome).toBe('TRADEOFF');
     moreCost.LOT_A.TRUCK_20FT--;
     moreCost.LOT_A.COLD_STORAGE_HP++;
     expect(evaluate(moreCost).performance.score).toBeNull();
@@ -194,18 +193,10 @@ describe('Logistics operational performance', () => {
     expect(evaluate(ai, {estimatedDamageMillionVnd: 191.5}).estimateDifferenceVnd).toBe(31.5e6);
   });
 
-  it('retains the previous career profile and matching for the 696M plan', () => {
+  it('uses actual evidence and catalogue for the 696M plan', () => {
     const profile = ScoringEngine.buildCompetencyProfile(evaluate(mixed));
-    expect(profile.big_five).toEqual({
-      conscientiousness: 93, emotional_stability: 95, openness: 92, agreeableness: 47, extraversion: 52,
-    });
-    expect(profile.composite_score).toBe(94);
-    expect(profile.riasec).toEqual({
-      realistic: 97, enterprising: 78, conventional: 83, investigative: 68, social: 30, artistic: 46, top_code: 'R-C-E',
-    });
-    const ranked = ScoringEngine.rankPrograms(profile, programs as Parameters<typeof ScoringEngine.rankPrograms>[1]);
-    expect(ranked.map(r => [r.program.id, r.match_percentage])).toEqual([
-      ['PROG_LOG_02', 95], ['PROG_LOG_05', 95], ['PROG_LOG_04', 92], ['PROG_LOG_01', 90], ['PROG_LOG_03', 83],
-    ]);
+    expect(profile.average).toBe(53);
+    expect(profile.riasec).toEqual({});
+    expect(ScoringEngine.rankPrograms(profile)).toHaveLength(5);
   });
 });

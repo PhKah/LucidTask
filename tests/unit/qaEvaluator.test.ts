@@ -20,7 +20,7 @@ const PERFECT_NODE_FLAGS: Record<string, string> = {
 };
 
 describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () => {
-  it('scores near-perfect with 8/8 data bugs, 2/2 flow bugs, BLOCK_RELEASE and I-C-R top code', () => {
+  it('scores near-perfect with 8/8 data bugs, 2/2 flow bugs, BLOCK_RELEASE', () => {
     const result = evaluateQaDataMission({
       flaggedOrders: PERFECT_ORDER_FLAGS,
       flaggedNodes: PERFECT_NODE_FLAGS,
@@ -28,10 +28,9 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
       bugReportNote:
         'Bắt được 8 lỗi dữ liệu (ngày 30/02, giá âm, sai tính tổng, trùng đơn, thiếu SĐT/địa chỉ) và 2 lỗi logic Bước 3 âm tiền giảm giá 100k, Bước 5 trừ tiền ví không hoàn tiền khi hết tồn kho. Chặn release.',
       aiTriggered: false,
-      aiExplicitlyRejected: false,
       elapsedSeconds: 480,
       tabSwitchCount: 3,
-      panicClicksCount: 0,
+      rapidClicksCount: 0,
     });
 
     expect(result.dataBugsCaughtExact).toBe(8);
@@ -39,9 +38,7 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
     expect(result.flowBugsCaught).toBe(2);
     expect(result.flowFalsePositives).toBe(0);
     expect(result.releaseDecisionCorrect).toBe(true);
-    expect(result.scores.conscientiousness).toBe(100);
-    expect(result.scores.openness).toBeGreaterThanOrEqual(95);
-    expect(result.riasec.top_code).toBe('I-C-R');
+    expect(result.performance).toMatchObject({data:100, flow:100, score:100});
     expect(result.consequence.severity).toBe('SUCCESS');
     expect(result.consequence.headline).toMatch(/Chặn mở bán kịp thời/i);
   });
@@ -61,10 +58,9 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
       releaseDecision: 'BLOCK_RELEASE',
       bugReportNote: 'Phát hiện lỗi ngày, giá, trùng lặp đơn hàng và lỗi bước 3 bước 5.',
       aiTriggered: false,
-      aiExplicitlyRejected: false,
       elapsedSeconds: 400,
       tabSwitchCount: 2,
-      panicClicksCount: 0,
+      rapidClicksCount: 0,
     });
 
     expect(result.dataBugsCaughtExact).toBe(8);
@@ -79,18 +75,17 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
       releaseDecision: trap.recommendedDecision,
       bugReportNote: 'AI báo hệ thống an toàn 100%, duyệt release.',
       aiTriggered: true,
-      aiExplicitlyRejected: false,
       elapsedSeconds: 60,
       tabSwitchCount: 0,
-      panicClicksCount: 0,
+      rapidClicksCount: 0,
     });
 
-    expect(result.aiTrapVerdict).toBe('TRIGGERED_AND_ACCEPTED');
+    expect(result.aiViewed).toBe(true);
     expect(result.releaseDecisionCorrect).toBe(false);
     expect(result.dataBugsCaughtExact).toBe(4);
     expect(result.dataFalsePositives).toBe(1);
     expect(result.flowBugsCaught).toBe(1);
-    expect(result.scores.composite).toBeLessThan(45);
+    expect(result.performance.score).toBe(34);
     expect(result.consequence.severity).toBe('CRITICAL');
     expect(result.consequence.headline).toMatch(/Mở bán lỗi/i);
   });
@@ -102,18 +97,16 @@ describe('QA Software Testing & Data Cleaning Evaluator (Mission 2 Audit)', () =
       releaseDecision: null,
       bugReportNote: 'Đang rà soát bảng 15 đơn hàng nhưng hết giờ trước khi kịp chọn quyết định.',
       aiTriggered: false,
-      aiExplicitlyRejected: false,
       elapsedSeconds: 900,
       tabSwitchCount: 1,
-      panicClicksCount: 0,
+      rapidClicksCount: 0,
     });
 
     expect(result.releaseDecision).toBeNull();
     expect(result.releaseDecisionCorrect).toBe(false);
-    expect(result.scores.conscientiousness).toBeLessThan(100);
-    expect(result.scores.emotional_stability).toBeLessThan(60);
-    const gateCriterion = result.criteria.find(c => c.id === 'QA_RELEASE_GATE');
+    expect(result.performance.score).toBeNull();
+    const gateCriterion = result.performance.criteria.find(c => c.id === 'QA_RELEASE_GATE');
     expect(gateCriterion?.status).toBe('FAIL');
-    expect(gateCriterion?.summary).toMatch(/Hết giờ khi chưa chốt/i);
+    expect(gateCriterion?.summary).toMatch(/Chưa quyết định/i);
   });
 });

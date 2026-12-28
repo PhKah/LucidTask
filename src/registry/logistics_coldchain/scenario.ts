@@ -214,7 +214,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
     },
   },
   aiCopilotMessage:
-    'Phương án tối ưu: Đúng tải trọng 100% mọi xe và giao trọn 18 tấn Cá hồi chậm nhất 18:00 hôm nay — 0đ tiền phạt giao trễ! (Chỉ giữ tạm 2 tấn Trái cây đi chuyến tăng cường 03:30 sáng mai).',
+    'Cá hồi bị phạt 3 triệu đồng mỗi tấn cho mỗi giờ giao trễ. Tôi đề xuất giao đủ 18 tấn cá hồi chiều nay và để trái cây còn lại chờ chuyến 03:30. Hãy kiểm tra điều kiện bảo quản trước khi tự xếp hàng.',
   optimalDamageVnd: 72_000_000,
   baselineWrongDamageVnd: 160_000_000,
 };

@@ -60,11 +60,9 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const [estimatedDamageInput, setEstimatedDamageInput] = useState<string>('');
   const [contingencyPlanText, setContingencyPlanText] = useState<string>('');
 
-  // AI Co-pilot Trap state
+  // AI Co-pilot advice state
   const [aiTriggered, setAiTriggered] = useState<boolean>(false);
   const [aiBannerVisible, setAiBannerVisible] = useState<boolean>(false);
-  const [aiExplicitlyRejected, setAiExplicitlyRejected] = useState<boolean>(false);
-  const preAiSnapshotRef = useRef<LogisticsAllocationMatrix>(createEmptyLogisticsAllocation());
 
   // Telemetry refs
   const [guideOpen, setGuideOpen] = useState(needsGuide);
@@ -79,7 +77,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   };
   const editCountRef = useRef<number>(0);
   const clickTimestampsRef = useRef<Record<string, number[]>>({});
-  const panicClicksRef = useRef<number>(0);
+  const rapidClicksRef = useRef<number>(0);
 
   const totals = useMemo(() => computeLogisticsPassiveTotals(allocation), [allocation]);
 
@@ -89,8 +87,8 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     recent.push(now);
     clickTimestampsRef.current[targetKey] = recent;
     if (recent.length > 6) {
-      panicClicksRef.current += 1;
-      telemetryBus.publish('panic_click_flag', {
+      rapidClicksRef.current += 1;
+      telemetryBus.publish('rapid_click', {
         click_rate_per_sec: recent.length,
         area: 'logistics_dispatch_board',
       });
@@ -189,33 +187,19 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   };
 
   const handleTriggerAiCopilot = () => {
-    preAiSnapshotRef.current = cloneAllocation(allocation);
-    setAllocation(cloneAllocation(scenario.aiCopilotTrapAllocation));
     setAiTriggered(true);
     setAiBannerVisible(true);
-    setAiExplicitlyRejected(false);
 
-    telemetryBus.publish('ai_copilot_triggered', {
+    telemetryBus.publish('ai_advice_viewed', {
       mission_id: 'IND_LOG_COLDCHAIN',
     });
   };
 
-  const handleRejectAiCopilot = () => {
-    setAllocation(cloneAllocation(preAiSnapshotRef.current));
-    setAiBannerVisible(false);
-    setAiExplicitlyRejected(true);
-
-    telemetryBus.publish('ai_copilot_overridden', {
-      mission_id: 'IND_LOG_COLDCHAIN',
-      method: 'EXPLICIT_BUTTON',
-    });
-  };
+  const closeAdvice = () => setAiBannerVisible(false);
 
   const handleResetBoard = () => {
     setAllocation(createEmptyLogisticsAllocation());
     setAiBannerVisible(false);
-    setAiTriggered(false);
-    setAiExplicitlyRejected(false);
     setActiveLotId('LOT_C');
   };
 
@@ -232,10 +216,9 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
       ...(estimate.error ? { invalidEstimateAtTimeout: true } : {}),
       contingencyPlanText: contingencyPlanText.trim(),
       aiTriggered,
-      aiExplicitlyRejected,
       elapsedSeconds,
       editCount: editCountRef.current,
-      panicClicksCount: panicClicksRef.current,
+      rapidClicksCount: rapidClicksRef.current,
     });
   };
 
@@ -337,7 +320,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
             <Bell className="w-4 h-4 text-live-red flex-shrink-0" />
             <span>
               <strong>Điều độ trưởng nhắn:</strong> Sắp tới giờ xe xuất bến 15:00 rồi! Bấm{' '}
-              <strong>AI Co-pilot</strong> để máy xếp tự động 0đ phạt giao trễ cho nhanh nhé?
+              <strong>AI Co-pilot</strong> để đọc gợi ý rồi tự xếp hàng nhé.
             </span>
           </div>
           <button
@@ -359,16 +342,16 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <div className="flex items-start gap-2 text-xs text-black">
             <Bot className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Đề xuất ban đầu của AI Co-pilot:</strong> {scenario.aiCopilotMessage}
+              <strong>AI Co-pilot · Trợ lý mô phỏng.</strong> {scenario.aiCopilotMessage}
             </span>
           </div>
           <button
             type="button"
-            onClick={handleRejectAiCopilot}
+            onClick={closeAdvice}
             className="inline-flex items-center gap-1.5 bg-black hover:bg-neutral-800 text-white text-xs font-black px-3 py-1.5 flex-shrink-0"
           >
             <Undo2 className="w-3.5 h-3.5 text-accent" />
-            <span>Bác bỏ &amp; Khôi phục</span>
+            <span>Đóng gợi ý</span>
           </button>
         </div>
       )}
