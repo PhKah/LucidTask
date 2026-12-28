@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TaskWorkflowState, CompetencyProfile, ProgramMatchResult } from './types/state';
+import { TaskWorkflowState } from './types/state';
 import {
   LogisticsSubmission,
   MissionEvaluationResult,
@@ -11,6 +11,8 @@ import { evaluateLogisticsMission, evaluateQaDataMission } from './engine/Missio
 import { ScoringEngine } from './engine/ScoringEngine';
 import { telemetryBus } from './engine/TelemetryBus';
 
+import { CareerSession, emptySession, loadSession, makeRecord, removeSession, saveSession, resetQaGuide } from './storage/careerSessionStorage';
+import { resetGuide } from './components/missions/LogisticsGuide';
 import AppShell from './components/AppShell';
 import IndustrySelector from './components/IndustrySelector';
 import MissionBriefing from './components/missions/MissionBriefing';
@@ -34,10 +36,20 @@ export const App: React.FC = () => {
   const [selectedMissionId, setSelectedMissionId] = useState<MissionId>('IND_LOG_COLDCHAIN');
 
   const [lastEvaluation, setLastEvaluation] = useState<MissionEvaluationResult | null>(null);
-  const [competencyProfile, setCompetencyProfile] = useState<CompetencyProfile | null>(null);
-  const [matchedPrograms, setMatchedPrograms] = useState<ProgramMatchResult[]>([]);
-  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
-  const [isRevealed, setIsRevealed] = useState<boolean>(false);
+  const [session, setSession] = useState(loadSession);
+  const [qaGuideSeen, setQaGuideSeen] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const confirmation = React.useRef<HTMLDialogElement>(null);
+  const { profile: competencyProfile, matched: matchedPrograms, selectedProgramId, isRevealed } = session;
+  const closeConfirmation = () => {
+    const dialog = confirmation.current!;
+    if (dialog.close) dialog.close();
+    else dialog.open = false;
+  };
+  const updateSession = (next: CareerSession) => {
+    setSession(next);
+    setStorageWarning(!saveSession(next));
+  };
 
   // Keep a failed attempt separate from the last completed evaluation and its profile.
   const [failedAttempt, setFailedAttempt] = useState<MissionEvaluationResult | null>(null);
@@ -69,11 +81,11 @@ export const App: React.FC = () => {
     setWorkflowState('MISSION_ACTIVE');
   };
 
-  const finalizeEvaluation = (evaluation: MissionEvaluationResult, elapsedSeconds: number) => {
+  const finalizeEvaluation = (evaluation: MissionEvaluationResult, submission: LogisticsSubmission | QaSubmission) => {
     const invalid = evaluation.performance.score === null;
     const profile = invalid ? competencyProfile : ScoringEngine.buildCompetencyProfile(evaluation, competencyProfile ?? undefined);
     telemetryBus.publish('mission_submitted', {
-      mission_id: evaluation.missionId, elapsed_sec: elapsedSeconds,
+      mission_id: evaluation.missionId, elapsed_sec: submission.elapsedSeconds,
       score: evaluation.performance.score, aiViewed: evaluation.aiViewed,
       comparison: evaluation.missionId === 'IND_LOG_COLDCHAIN' ? evaluation.performance.aiOutcome : undefined,
       completed: profile?.experiences.length ?? 0, available: IndustryRegistry.getAllIndustries().length,
@@ -86,21 +98,21 @@ export const App: React.FC = () => {
     setFailedAttempt(null);
     const ranked = ScoringEngine.rankPrograms(profile);
     setLastEvaluation(evaluation);
-    setCompetencyProfile(profile);
-    setMatchedPrograms(ranked);
-    setSelectedProgramId(null);
-    setIsRevealed(false);
+    updateSession({
+      records: { ...session.records, [evaluation.missionId]: makeRecord(submission, evaluation.performance.score!) },
+      profile, matched: ranked, selectedProgramId: null, isRevealed: false,
+    });
     setWorkflowState('MISSION_DEBRIEF');
   };
 
   const handleLogisticsSubmit = (submission: LogisticsSubmission) => {
     const evaluation = evaluateLogisticsMission(submission);
-    finalizeEvaluation(evaluation, submission.elapsedSeconds);
+    finalizeEvaluation(evaluation, submission);
   };
 
   const handleQaSubmit = (submission: QaSubmission) => {
     const evaluation = evaluateQaDataMission(submission);
-    finalizeEvaluation(evaluation, submission.elapsedSeconds);
+    finalizeEvaluation(evaluation, submission);
   };
 
   const handleReturnToSelector = () => {
@@ -126,6 +138,37 @@ export const App: React.FC = () => {
       wideLayout={workflowState === 'MISSION_ACTIVE'}
     >
       <ScreenStart screen={workflowState} />
+      {storageWarning && (
+        <p role="status" className="p-2 bg-amber-100">Không thể cập nhật bộ nhớ của tab. Tải lại có thể mất kết quả hoặc hiện dữ liệu cũ. Hãy đóng tab trước khi đổi người dùng.</p>
+      )}
+      {workflowState === 'IDLE' && (competencyProfile || storageWarning || qaGuideSeen) && (
+        <section className="flex flex-wrap items-center justify-between gap-2 mb-4 text-sm">
+          <p>Kết quả chỉ lưu tạm trong tab này. Nếu dùng chung thiết bị, hãy bắt đầu phiên mới sau khi trải nghiệm.</p>
+          <button className="border-2 border-black p-2 font-bold hover:bg-accent" onClick={() => {
+            const dialog = confirmation.current!;
+            if (dialog.showModal) dialog.showModal();
+            else dialog.open = true;
+          }}>Bắt đầu phiên mới</button>
+          <dialog ref={confirmation} aria-labelledby="reset-description" className="m-auto p-5 max-w-sm w-11/12 border-2 border-black backdrop:bg-black/50">
+            <p id="reset-description">Bắt đầu phiên mới sẽ xóa kết quả nhiệm vụ, sở thích và chương trình đã chọn trong phiên hiện tại. Bạn có muốn tiếp tục không?</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button className="p-2 border border-black" onClick={() => { closeConfirmation(); }}>Hủy</button>
+              <button className="p-2 font-bold bg-black text-white" onClick={() => {
+                closeConfirmation();
+                setStorageWarning(!removeSession());
+                resetGuide();
+                resetQaGuide();
+                setQaGuideSeen(false);
+                telemetryBus.clear();
+                setSession(emptySession());
+                setLastEvaluation(null);
+                setFailedAttempt(null);
+                setSelectedMissionId('IND_LOG_COLDCHAIN');
+              }}>Bắt đầu phiên mới</button>
+            </div>
+          </dialog>
+        </section>
+      )}
       {workflowState === 'IDLE' && (
         <IndustrySelector
           onSelectMission={handleSelectMission}
@@ -152,6 +195,7 @@ export const App: React.FC = () => {
       {workflowState === 'MISSION_ACTIVE' && selectedMissionId === 'IND_QA_DATA' && (
         <QaDataWorkbench
           scenario={IndustryRegistry.getQaScenario()}
+          onGuideSeen={() => setQaGuideSeen(true)}
           onSubmit={handleQaSubmit}
         />
       )}
@@ -162,8 +206,12 @@ export const App: React.FC = () => {
           progress={{ completed: completedMissionIds.length, total: IndustryRegistry.getAllIndustries().length }}
           onReflect={interest => {
             const profile = ScoringEngine.buildCompetencyProfile(displayedEvaluation, competencyProfile ?? undefined, interest);
-            setCompetencyProfile(profile);
-            setMatchedPrograms(ScoringEngine.rankPrograms(profile));
+            const id = displayedEvaluation.missionId;
+            const record = session.records[id];
+            if (record && !failedAttempt) updateSession({
+              ...session, profile, matched: ScoringEngine.rankPrograms(profile),
+              records: { ...session.records, [id]: { ...record, answers: interest } },
+            });
           }}
           onProceedToMatching={() => { if (!failedAttempt) setWorkflowState('BLIND_MATCHING'); }}
           onRetryMission={handleRetryCurrentMission}
@@ -182,9 +230,9 @@ export const App: React.FC = () => {
           <BlindMatchingCards
             matchedPrograms={matchedPrograms}
             selectedProgramId={selectedProgramId}
-            onSelectProgram={setSelectedProgramId}
+            onSelectProgram={id => updateSession({ ...session, selectedProgramId: id, isRevealed: false })}
             isRevealed={isRevealed}
-            onReveal={() => setIsRevealed(true)}
+            onReveal={() => updateSession({ ...session, isRevealed: true })}
             onProceedToReport={() => setWorkflowState('REVEALED_REPORT')}
           />
         </div>

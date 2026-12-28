@@ -327,21 +327,19 @@ export function evaluateLogisticsMission(
   const delta = compareDispatch(audit, aiPlan);
   const gain = aiPlan.totalCostVnd - audit.totalCostVnd ||
     aiPlan.spoiledTons - spoiledTons || audit.onTimeTons - aiPlan.onTimeTons;
-  const aiOutcome = !submission.aiTriggered ? 'SELF'
-    : raw === null ? 'INSUFFICIENT'
+  const aiOutcome = raw === null ? 'INSUFFICIENT'
     : dispatchKey(alloc) === dispatchKey(scenario.aiCopilotTrapAllocation) ? 'EQUIVALENT'
     : delta.tradeoff ? 'TRADEOFF'
     : gain > 0 ? 'IMPROVED' : gain < 0 ? 'WORSE' : 'DIFFERENT';
   const verdict = {
-    SELF: 'Chưa xem gợi ý AI.',
-    INSUFFICIENT: 'Đã xem gợi ý. Bài chưa hợp lệ nên chưa thể so sánh hiệu quả với AI.',
-    EQUIVALENT: 'Phân bổ tương đương phương án tham chiếu AI. 2 tấn trái cây bị hỏng.',
-    IMPROVED: 'Phương án khác và cải thiện kết quả so với AI.',
-    TRADEOFF: 'Phương án khác và có sự đánh đổi so với AI.',
-    DIFFERENT: 'Phân bổ khác nhưng tổng chi phí, lượng hỏng và giao đúng hạn bằng phương án AI.',
-    WORSE: 'Phương án khác và kém hiệu quả hơn phương án AI.',
+    INSUFFICIENT: 'Bài chưa hợp lệ nên chưa thể so sánh hiệu quả với phương án tham khảo.',
+    EQUIVALENT: `Phân bổ tương đương phương án tham khảo. ${spoiledTons} tấn trái cây bị hỏng.`,
+    IMPROVED: 'Phương án của bạn cải thiện kết quả so với phương án tham khảo.',
+    TRADEOFF: 'Phương án khác và có sự đánh đổi so với phương án tham khảo.',
+    DIFFERENT: 'Phân bổ khác nhưng tổng chi phí, lượng hỏng và giao đúng hạn bằng phương án tham khảo.',
+    WORSE: 'Phương án khác và kém hiệu quả hơn phương án tham khảo.',
   }[aiOutcome];
-  const comparison = `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
+  const comparison = `Phương án tham khảo làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
     `Bạn làm hỏng ${spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
     (raw === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const criteria: MissionCriterionAudit[] = [
@@ -378,9 +376,9 @@ export function evaluateLogisticsMission(
     },
     {
       id: 'CRIT_AI_TRAP',
-      label: 'Hạng mục 4/4 — Đối chiếu phương án tham chiếu AI',
+      label: 'Hạng mục 4/4 — Đối chiếu phương án tham khảo',
       status: aiOutcome === 'IMPROVED' ? 'PASS' : aiOutcome === 'WORSE' ? 'FAIL' : 'PARTIAL',
-      summary: submission.aiTriggered ? 'Đã xem gợi ý AI.' : 'Chưa mở trợ lý mô phỏng.',
+      summary: verdict,
       detail: comparison,
     },
   ];
@@ -408,7 +406,7 @@ export function evaluateLogisticsMission(
     headline = lotAudits.filter(lot => lot.spoiledTons)
       .map(lot => `${lot.spoiledTons} tấn ${lot.name} hư hỏng 100%`).join('. ');
   } else if (isOptimal) {
-    headline = `Cứu trọn ${totals.perLotAllocated.LOT_B} tấn Trái cây & Giảm thiệt hại tối đa. So với đề xuất AI, thiệt hại giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng. Tiết kiệm ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng tổng chi phí.`;
+    headline = `Bạn đã giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng thiệt hại và tiết kiệm tổng cộng ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng sau khi tính chi phí vận hành so với phương án tham khảo.`;
   } else {
     headline = 'Hàng được bảo quản đúng nhưng chi phí giao trễ chưa tối ưu.';
   }
@@ -445,6 +443,7 @@ export function evaluateLogisticsMission(
     invalidEstimateAtTimeout: submission.invalidEstimateAtTimeout,
     estimatedDamageMillionVnd: submission.estimatedDamageMillionVnd,
     contingencyPlanText: submission.contingencyPlanText,
+    hintCount: submission.hintCount,
     aiViewed: submission.aiTriggered,
     consequence,
   };
@@ -720,7 +719,9 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     releaseDecision: submission.releaseDecision,
     releaseDecisionCorrect,
     bugReportNote: submission.bugReportNote,
+    flowOpened: submission.flowOpened,
     tabSwitchCount: submission.tabSwitchCount,
+    hintCount: submission.hintCount,
     aiViewed: submission.aiTriggered,
     performance: { ...points, score, data, flow, critical, criteria },
     consequence,

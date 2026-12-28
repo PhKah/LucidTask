@@ -41,16 +41,20 @@ export function guidance(item: Observation, answer?: ActivityInterest) {
 const level = (value: number): Observation['level'] => value === 100 ? 'strong' : value > 0 ? 'partial' : 'practice';
 const millions = (value: number) => (value / 1e6).toLocaleString('vi-VN');
 
+export function hintUsage(count?: number) {
+  return count === undefined ? 'Chưa có dữ liệu về số gợi ý đã dùng.' : `Đã sử dụng ${count}/3 gợi ý.`;
+}
+
 function observe(ev: MissionEvaluationResult, score: number, answers: Answers): Experience {
   const id = ev.missionId;
-  const viewed = ev.aiViewed ? 'Đã xem gợi ý AI.' : 'Chưa xem gợi ý AI.';
+  const viewed = hintUsage(ev.hintCount);
   if (ev.missionId === 'IND_LOG_COLDCHAIN') {
     const p = ev.performance;
     const saved = p.aiCostVnd - p.totalCostVnd;
-    const difference = saved === 0 ? 'bằng phương án AI'
-      : `${saved > 0 ? 'thấp' : 'cao'} hơn phương án AI ${millions(Math.abs(saved))} triệu`;
+    const difference = saved === 0 ? 'bằng phương án tham khảo'
+      : `${saved > 0 ? 'thấp' : 'cao'} hơn phương án tham khảo ${millions(Math.abs(saved))} triệu`;
     return {
-      id, score, answers, advice: ev.aiViewed ? viewed + ' ' + p.aiSummary : viewed,
+      id, score, answers, advice: viewed,
       evidence: [ev.estimateDifferenceVnd === null ? 'Chưa có dự toán hợp lệ để đối chiếu.'
         : `Dự toán thiệt hại lệch ${Math.abs(ev.estimateDifferenceVnd).toLocaleString('vi-VN')} đồng.`],
       observations: [
@@ -68,12 +72,13 @@ function observe(ev: MissionEvaluationResult, score: number, answers: Answers): 
   const p = ev.performance;
   const exact = ev.flowAudits.filter(a => a.reasonCorrect).length;
   return {
-    id, score, answers, advice: viewed, evidence: [],
+    id, score, answers, advice: viewed,
+    evidence: ev.flowOpened === false ? ['Chưa mở sơ đồ thanh toán trước khi hết giờ. Chưa đủ dữ liệu đánh giá phần này.'] : [],
     observations: [
       { activity: 'data', level: level(p.data),
         fact: `Phân loại đúng ${ev.dataBugsCaughtExact}/${ev.totalExpectedDataBugs} lỗi, lệch loại ${ev.dataBugsWrongCategory}, báo nhầm ${ev.dataFalsePositives} đơn.` },
-      { activity: 'flow', level: level(p.flow),
-        fact: `Đúng nguyên nhân ${exact}/${ev.totalExpectedFlowBugs} lỗi, bỏ sót ${ev.totalExpectedFlowBugs - ev.flowBugsCaught}, báo nhầm ${ev.flowFalsePositives} bước.` },
+      ...(ev.flowOpened === false ? [] : [{ activity: 'flow' as const, level: level(p.flow),
+        fact: `Đúng nguyên nhân ${exact}/${ev.totalExpectedFlowBugs} lỗi, bỏ sót ${ev.totalExpectedFlowBugs - ev.flowBugsCaught}, báo nhầm ${ev.flowFalsePositives} bước.` }]),
       { activity: 'release', level: p.support ? 'strong' : p.decision ? 'partial' : 'practice',
         fact: p.support ? 'Đã chặn mở bán và chỉ ra đúng nguyên nhân lỗi nghiêm trọng.'
           : p.decision ? 'Chặn đúng nhưng chưa chỉ ra đúng nguyên nhân lỗi nghiêm trọng.'

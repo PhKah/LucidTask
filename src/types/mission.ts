@@ -76,7 +76,6 @@ export interface LogisticsScenario {
   lots: CargoLot[];
   resources: TransportResource[];
   aiCopilotTrapAllocation: LogisticsAllocationMatrix;
-  aiCopilotMessage: string;
   optimalDamageVnd: number;
   baselineWrongDamageVnd: number;
 }
@@ -86,6 +85,7 @@ export interface LogisticsSubmission {
   invalidEstimateAtTimeout?: boolean;
   estimatedDamageMillionVnd: number | null;
   contingencyPlanText: string;
+  hintCount?: number;
   aiTriggered: boolean;
   elapsedSeconds: number;
   editCount: number;
@@ -130,7 +130,7 @@ export interface LogisticsEvaluationResult {
     optimalCostVnd: number;
     aiCostVnd: number;
     criteria: MissionCriterionAudit[];
-    aiOutcome: 'SELF' | 'EQUIVALENT' | 'IMPROVED' | 'DIFFERENT' | 'WORSE' | 'TRADEOFF' | 'INSUFFICIENT';
+    aiOutcome: 'EQUIVALENT' | 'IMPROVED' | 'DIFFERENT' | 'WORSE' | 'TRADEOFF' | 'INSUFFICIENT';
     aiSummary: string;
     aiComparison: string;
   };
@@ -162,6 +162,7 @@ export interface LogisticsEvaluationResult {
   invalidEstimateAtTimeout?: boolean;
   estimatedDamageMillionVnd?: number | null;
   contingencyPlanText?: string;
+  hintCount?: number;
   aiViewed: boolean;
   consequence: RealWorldConsequence;
 }
@@ -236,17 +237,18 @@ export interface QaDataScenario {
     flaggedOrders: Record<string, DefectCategory>;
     flaggedNodes: Record<string, string>;
     recommendedDecision: 'APPROVE_RELEASE' | 'BLOCK_RELEASE';
-    aiMessage: string;
   };
 }
 
 export type ReleaseDecision = 'BLOCK_RELEASE' | 'APPROVE_RELEASE';
 
 export interface QaSubmission {
+  flowOpened?: boolean;
   flaggedOrders: Record<string, DefectCategory>;
   flaggedNodes: Record<string, string>; // nodeId -> selected bugOptionId
   releaseDecision: ReleaseDecision | null;
   bugReportNote: string;
+  hintCount?: number;
   aiTriggered: boolean;
   elapsedSeconds: number;
   tabSwitchCount: number;
@@ -272,6 +274,7 @@ export interface FlowNodeAuditRow {
 }
 
 export interface QaEvaluationResult {
+  flowOpened?: boolean;
   missionId: 'IND_QA_DATA';
   orderAudits: OrderAuditRow[];
   flowAudits: FlowNodeAuditRow[];
@@ -286,6 +289,7 @@ export interface QaEvaluationResult {
   releaseDecisionCorrect: boolean;
   bugReportNote?: string;
   tabSwitchCount?: number;
+  hintCount?: number;
   aiViewed: boolean;
   performance: {
     score: number | null;

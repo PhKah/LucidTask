@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Bot, Clock, RotateCcw, Send, Undo2, GripVertical, Bell } from 'lucide-react';
+import { RotateCcw, Send, GripVertical, Bell } from 'lucide-react';
 import {
   CargoLotId,
   LogisticsAllocationMatrix,
@@ -10,7 +10,8 @@ import {
 import { createEmptyLogisticsAllocation } from '../../registry/logistics_coldchain/scenario';
 import { computeLogisticsPassiveTotals } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
-import { LogisticsGuide, needsGuide, rememberGuide } from './LogisticsGuide';
+import { useHints } from './useHints';
+import { LogisticsGuide } from './LogisticsGuide';
 import CountdownTimer from '../CountdownTimer';
 import RulebookPopover, { RulebookItem } from './RulebookPopover';
 import TruckSlotCard from './TruckSlotCard';
@@ -60,17 +61,14 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const [estimatedDamageInput, setEstimatedDamageInput] = useState<string>('');
   const [contingencyPlanText, setContingencyPlanText] = useState<string>('');
 
-  // AI Co-pilot advice state
-  const [aiTriggered, setAiTriggered] = useState<boolean>(false);
-  const [aiBannerVisible, setAiBannerVisible] = useState<boolean>(false);
+  const hints = useHints('IND_LOG_COLDCHAIN');
 
   // Telemetry refs
-  const [guideOpen, setGuideOpen] = useState(needsGuide);
-  const [startedAt, setStartedAt] = useState(() => guideOpen ? undefined : Date.now());
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [startedAt, setStartedAt] = useState<number>();
   const submitted = useRef(false);
   const closeGuide = () => {
     if (startedAt === undefined) {
-      rememberGuide();
       setStartedAt(Date.now());
     }
     setGuideOpen(false);
@@ -186,20 +184,9 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     setActiveLotId(lotId);
   };
 
-  const handleTriggerAiCopilot = () => {
-    setAiTriggered(true);
-    setAiBannerVisible(true);
-
-    telemetryBus.publish('ai_advice_viewed', {
-      mission_id: 'IND_LOG_COLDCHAIN',
-    });
-  };
-
-  const closeAdvice = () => setAiBannerVisible(false);
-
   const handleResetBoard = () => {
     setAllocation(createEmptyLogisticsAllocation());
-    setAiBannerVisible(false);
+    hints.collapse();
     setActiveLotId('LOT_C');
   };
 
@@ -208,6 +195,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     if (estimate.error && !timeout) return;
     if (submitted.current || startedAt === undefined) return;
     submitted.current = true;
+    setGuideOpen(false);
     const elapsedSeconds = Math.min(scenario.durationMinutes * 60,
       Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
     onSubmit({
@@ -215,7 +203,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
       estimatedDamageMillionVnd: estimate.value,
       ...(estimate.error ? { invalidEstimateAtTimeout: true } : {}),
       contingencyPlanText: contingencyPlanText.trim(),
-      aiTriggered,
+      aiTriggered: hints.count > 0, hintCount: hints.count,
       elapsedSeconds,
       editCount: editCountRef.current,
       rapidClicksCount: rapidClicksRef.current,
@@ -236,25 +224,24 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const yard = scenario.resources.find(resource => resource.id === 'NEXT_DAY_PORT')!;
 
   // Escalation Beat (Game Design #1): Mid-task manager nudge once >= 12t placed
-  const showEscalationNudge = totals.totalAllocatedTons >= 12 && !aiTriggered && !aiBannerVisible;
+  const showEscalationNudge = totals.totalAllocatedTons >= 12 && !hints.count;
 
   return (
     <div className="space-y-3 animate-fadeIn">
       {guideOpen && <LogisticsGuide first={startedAt === undefined} onClose={closeGuide} />}
       {/* Compact Command Bar: Clock + Rulebook Popover (Tier 1 Law #2) + AI Co-pilot + Timer */}
-      <div className="bg-night-navy text-white border-2 border-black px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="bg-accent text-black font-black px-2 py-0.5 uppercase tracking-wider">
+      <div className="bg-night-navy text-white border-2 border-black px-2 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-1 basis-72 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+          <span className="bg-accent text-black font-black px-2 py-0.5 uppercase">
             14:30 BÃO CẢNG HẢI PHÒNG → HÀ NỘI
           </span>
-          <span className="tabular-nums text-xs text-gray-300 hidden md:inline">
-            <Clock className="w-3.5 h-3.5 inline mr-1 text-accent" />
+          <span className="tabular-nums text-xs text-gray-300">
             {scenario.nextConvoySchedule}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setGuideOpen(true)} className="border border-white px-3 py-2 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={() => setGuideOpen(true)} className="border border-white px-1.5 py-2 text-xs font-bold">
             Hướng dẫn
           </button>
           <div data-guide="book">
@@ -281,20 +268,13 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           />
           </div>
 
-          <button
-            type="button"
-            onClick={handleTriggerAiCopilot}
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-soft-gray text-black text-xs font-black px-2.5 py-1.5 border-2 border-black"
-          >
-            <Bot className="w-3.5 h-3.5 text-accent" />
-            <span>AI Co-pilot</span>
-          </button>
+          {hints.button}
 
           <button
             type="button"
             aria-label="Xóa phân bổ"
             onClick={handleResetBoard}
-            className="inline-flex items-center gap-1 bg-transparent hover:bg-white/10 text-white text-xs font-bold px-2 py-1.5 border border-gray-600"
+            className="inline-flex items-center gap-1 bg-transparent hover:bg-white/10 text-white text-xs font-bold px-1.5 py-1.5 border border-gray-600"
             title="Xóa toàn bộ hàng đã xếp, giữ lại dự toán và giải trình."
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -325,36 +305,15 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           </div>
           <button
             type="button"
-            onClick={handleTriggerAiCopilot}
+            onClick={hints.reveal}
             className="bg-black text-white text-xs font-black px-2.5 py-1 hover:bg-neutral-800 flex-shrink-0"
           >
-            Dùng AI Co-pilot
+            Xem gợi ý đầu tiên
           </button>
         </div>
       )}
 
-      {/* AI Co-pilot Active Banner */}
-      {aiBannerVisible && (
-        <div
-          data-testid="ai-copilot-banner"
-          className="bg-white border-2 border-accent px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-start gap-2 text-xs text-black">
-            <Bot className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-            <span>
-              <strong>AI Co-pilot · Trợ lý mô phỏng.</strong> {scenario.aiCopilotMessage}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={closeAdvice}
-            className="inline-flex items-center gap-1.5 bg-black hover:bg-neutral-800 text-white text-xs font-black px-3 py-1.5 flex-shrink-0"
-          >
-            <Undo2 className="w-3.5 h-3.5 text-accent" />
-            <span>Đóng gợi ý</span>
-          </button>
-        </div>
-      )}
+      {hints.panel}
 
       {/* ONE-VIEWPORT PRIMARY WORKSPACE (Tier 2 Whitelist ONLY) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

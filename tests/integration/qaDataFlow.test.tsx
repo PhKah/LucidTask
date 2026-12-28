@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../../src/App';
 import { telemetryBus } from '../../src/engine/TelemetryBus';
 
+
 describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + Vietnamese Logic Flowchart)', () => {
   it('completes full flow: Briefing -> RulebookPopover -> Click-to-Flag Cells -> Flowchart (no actor badges) -> Block Launch -> Debrief -> Blind Matching', () => {
     render(<App />);
@@ -13,6 +14,7 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
 
     // 2. Enter Workbench — verify fixed left column & decorative stats box are removed
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
     expect(screen.queryByText(/Quy Chuẩn Dữ Liệu 4 Dòng/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Thống Kê Thẻ Lỗi Đã Gắn/i)).not.toBeInTheDocument();
 
@@ -101,22 +103,23 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     expect(screen.queryByText(/Telemetry Bus|v2\.0|Xe tải lạnh 20ft/)).toBeNull();
   });
 
-  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Auto-QA until Tab 2 is opened, and closes advice when clicking Xóa thẻ', () => {
+  it('keeps CHƯA MỞ badge and footer Tab 2 warning visible after AI Co-pilot until Tab 2 is opened, and closes advice when clicking Xóa thẻ', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO TRẠM SĂN LỖI QA & DỮ LIỆU/i }));
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
 
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
     expect(screen.getByText(/Lưu ý: Bạn chưa mở Tab 2/i)).toBeInTheDocument();
 
-    // Trigger AI Auto-QA without opening Tab 2 (advice only)
-    fireEvent.click(screen.getByRole('button', { name: /AI Auto-QA · Xem gợi ý/i }));
+    // Trigger AI Co-pilot without opening Tab 2 (advice only)
+    fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
     expect(screen.getByTestId('ai-autoqa-banner')).toBeInTheDocument();
     expect(screen.getByText('CHƯA MỞ')).toBeInTheDocument();
     expect(screen.getByText(/Lưu ý: Bạn chưa mở Tab 2/i)).toBeInTheDocument();
 
-    // Clicking "Xóa thẻ" resets flags AND resets aiTriggered/banner state cleanly
+    // Clicking "Xóa thẻ" clears flags and collapses hints without losing their count
     fireEvent.click(screen.getByRole('button', { name: /Xóa thẻ/i }));
     expect(screen.queryByTestId('ai-autoqa-banner')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Bảng 15 Đơn Hàng \(0 lỗi\)/i })).toBeInTheDocument();
@@ -132,6 +135,6 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
       target: { value: 'Chặn mở bán để kiểm tra kỹ lại toàn bộ dữ liệu và quy trình ví.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /GỬI BÁO CÁO QA/i }));
-    expect(screen.getByText(/Đã xem gợi ý AI/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đã sử dụng 1\/3 gợi ý/i)).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Clock, AlertTriangle } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { telemetryBus } from '../engine/TelemetryBus';
 
 interface CountdownTimerProps {
@@ -87,27 +87,21 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     <div
       role="timer"
       aria-live="polite"
-      className={`inline-flex items-center gap-2 px-3.5 py-1.5 border transition-all ${
+      className={`inline-flex h-9 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap border transition-colors ${
         isStressState
           ? 'border-live-red bg-live-red/5 text-live-red font-black animate-pulse shadow-sm'
           : 'border-hairline bg-white text-gray-800 font-bold'
       }`}
     >
       {isStressState ? (
-        <AlertTriangle className="w-4 h-4 text-live-red animate-bounce" />
+        <span className="badge-live-red text-xs normal-case tracking-normal py-0 px-1">GIỜ G</span>
       ) : (
         <Clock className="w-4 h-4 text-muted-gray" />
       )}
 
-      <span className="tabular-nums text-sm tracking-wider">
+      <span className="w-14 shrink-0 text-center tabular-nums text-sm tracking-wider">
         {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
       </span>
-
-      {isStressState && (
-        <span className="badge-live-red text-xs py-0 px-1.5 ml-1">
-          GIỜ G
-        </span>
-      )}
     </div>
   );
 };

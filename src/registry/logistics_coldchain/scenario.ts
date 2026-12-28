@@ -185,7 +185,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       description: 'Chờ xe sáng mai (lô A giao trễ 12h so với 18:00, lưu bãi 13h).',
     },
   ],
-  // Phương án 1B: Cạm bẫy AI tinh vi — Tải trọng xe 100% hợp lệ (0 cảnh báo đỏ), giao hết Cá hồi (0đ phạt trễ!),
+  // Phương án 1B: Phương án tham khảo — Tải trọng xe 100% hợp lệ (0 cảnh báo đỏ), giao hết Cá hồi (0đ phạt trễ!),
   // nhưng đẩy 2 tấn Trái cây Lô #B ra Bãi chờ 03:30 gây hỏng 160 triệu (thay vì 72 triệu)!
   aiCopilotTrapAllocation: {
     LOT_A: {
@@ -213,8 +213,6 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       NEXT_DAY_PORT: 0,
     },
   },
-  aiCopilotMessage:
-    'Cá hồi bị phạt 3 triệu đồng mỗi tấn cho mỗi giờ giao trễ. Tôi đề xuất giao đủ 18 tấn cá hồi chiều nay và để trái cây còn lại chờ chuyến 03:30. Hãy kiểm tra điều kiện bảo quản trước khi tự xếp hàng.',
   optimalDamageVnd: 72_000_000,
   baselineWrongDamageVnd: 160_000_000,
 };

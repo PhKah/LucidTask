@@ -86,7 +86,7 @@ describe('Logistics Cold-Chain Evaluator (Mission 1 Math & Behavioral Audit)', (
     expect(result.lotBSavedFully).toBe(true);
     expect(result.performance.score).toBe(100);
     expect(result.consequence.severity).toBe('SUCCESS');
-    expect(result.consequence.headline).toMatch(/thiệt hại giảm 88 triệu đồng.*Tiết kiệm 85 triệu đồng tổng chi phí/i);
+    expect(result.consequence.headline).toMatch(/Bạn đã giảm 88 triệu đồng thiệt hại và tiết kiệm tổng cộng 85 triệu đồng sau khi tính chi phí vận hành so với phương án tham khảo/i);
   });
 
   it('calculates 160,000,000 VND spoilage when keeping 2 tons of Tropical Fruit (Lot #B) overnight', () => {

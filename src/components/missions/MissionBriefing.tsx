@@ -93,7 +93,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
             <p className="leading-relaxed">
               {isLogistics
                 ? 'Xem khối lượng và nhiệt độ trên thẻ lô hàng. Sổ tay nghiệp vụ ở đầu bảng có thời hạn và mức thiệt hại. Kiểm tra cảnh báo tại xe, kho và bãi chờ trước khi chốt lệnh ở cuối bảng.'
-                : 'Hoàn toàn KHÔNG yêu cầu biết lập trình hay gõ code. Mọi quy chuẩn dữ liệu (4 dòng) đều ghim sẵn ở Cột Trái và Sơ đồ Luồng Thanh Toán được viết 100% bằng tiếng Việt đời thường.'}
+                : 'Không cần biết lập trình. Mở cả hai bảng trước khi gửi. Dùng cùng một nhãn cho số điện thoại sai và địa chỉ bị bỏ trống.'}
             </p>
             <div className="pt-1.5 mt-1.5 border-t border-amber-300 text-xs text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
               {isLogistics ? (

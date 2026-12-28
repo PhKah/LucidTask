@@ -60,7 +60,7 @@ export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         onClick={() => setIsOpen(prev => !prev)}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase border-2 transition-colors ${
+        className={`inline-flex items-center gap-1 px-1.5 py-1.5 text-xs font-black border-2 transition-colors ${
           isOpen
             ? 'bg-accent text-black border-black'
             : 'bg-white text-black border-black hover:bg-soft-gray'

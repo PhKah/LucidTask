@@ -5,6 +5,7 @@ import Board from '../../src/components/missions/LogisticsDispatchBoard';
 import { LOGISTICS_COLDCHAIN_SCENARIO as scenario } from '../../src/registry/logistics_coldchain/scenario';
 import { ScoringEngine } from '../../src/engine/ScoringEngine';
 
+
 const key = 'lucidtask.logistics.guide.v1';
 const click = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
 const assign = (lot: string, slot: string) => {
@@ -15,6 +16,7 @@ const explain = (value: string) => fireEvent.change(screen.getByLabelText(/Lý d
 const start = () => {
   click(/VÀO BẢNG ĐIỀU PHỐI/);
   click(/VÀO BÀN LÀM VIỆC/);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
 };
 function manualPlan() {
   click('Hết');
@@ -30,7 +32,7 @@ function manualPlan() {
 }
 const finish = (invalid: boolean) => {
   manualPlan();
-  click(/^AI Co-pilot$/i);
+  click(/^AI Co-pilot/i);
   if (invalid) {
     fireEvent.click(screen.getByLabelText(/Dỡ hết Lô #B khỏi Bãi/));
     click('+2t');
@@ -53,13 +55,13 @@ it('supports skipping even when storage is blocked', async () => {
   click('Bỏ qua');
   page.unmount();
   render(<IsolatedBoard scenario={scenario} onSubmit={vi.fn()} />);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  localStorage.clear();
+  expect(screen.getByRole('dialog')).toHaveTextContent('Bước 1/6');
+  localStorage.removeItem(key);
 });
 
 it('excludes only the first guide, keeps edits and submits once on replay timeout', () => {
   vi.useFakeTimers();
-  localStorage.clear();
+  localStorage.removeItem(key);
   const submit = vi.fn();
   render(<Board scenario={scenario} onSubmit={submit} />);
   act(() => vi.advanceTimersByTime(610000));
@@ -68,7 +70,7 @@ it('excludes only the first guide, keeps edits and submits once on replay timeou
   click('Quay lại');
   for (let i=0;i<5;i++) click('Tiếp tục');
   click('Hoàn tất');
-  expect(localStorage.getItem(key)).toBe('seen');
+  expect(localStorage.getItem(key)).toBeNull();
   explain('Giữ nguyên nội dung');
   assign('B','NEXT_DAY_PORT');
   act(() => vi.advanceTimersByTime(300000));
@@ -85,6 +87,7 @@ it('excludes only the first guide, keeps edits and submits once on replay timeou
 
 it('separates time and temperature alerts for drag, click, AI, unload and reset', () => {
   render(<Board scenario={scenario} onSubmit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   click('+1t');
   const yard = screen.getByTestId('truck-slot-NEXT_DAY_PORT');
   fireEvent.drop(yard,{dataTransfer:{getData:()=> 'LOT_B'}});
@@ -109,6 +112,7 @@ it('separates time and temperature alerts for drag, click, AI, unload and reset'
 
 it('updates trimmed length and missing cargo without requiring an estimate', () => {
   render(<Board scenario={scenario} onSubmit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   const submit = screen.getByRole('button',{name:/CHỐT LỆNH ĐIỀU PHỐI/});
   expect(submit).toBeDisabled();
   expect(screen.getByText(/còn 18t/)).toBeInTheDocument();
@@ -138,8 +142,10 @@ it.each(['fresh','QA','Logistics'])('isolates invalid zero damage after %s and a
   if (previous==='QA') {
     click(/VÀO TRẠM SĂN LỖI/);
     click(/VÀO BÀN LÀM VIỆC/);
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
     click(/CHẶN MỞ BÁN/i);
     fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi/), {target:{value:'Trùng đơn hàng khi xác nhận thanh toán nhiều lần.'}});
+    fireEvent.click(screen.getByRole('tab',{name:/Sơ Đồ Luồng 7 Bước/i}));
     click(/GỬI BÁO CÁO QA/i);
     expect(screen.queryByText(/Vì sao đây/)).toBeNull();
     click(/Về trang chủ/i);
@@ -148,8 +154,12 @@ it.each(['fresh','QA','Logistics'])('isolates invalid zero damage after %s and a
   if (previous==='Logistics') {
     finish(false);
     click(/THỬ LẠI NHIỆM VỤ/);
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   }
+  const saved = sessionStorage.getItem('lucidtask.careerSession.v1');
+  expect(Boolean(saved)).toBe(previous !== 'fresh');
   finish(true);
+  expect(sessionStorage.getItem('lucidtask.careerSession.v1')).toBe(saved);
   const count = previous==='fresh'?0:1;
   expect(build).toHaveBeenCalledTimes(count);
   expect(rank).toHaveBeenCalledTimes(count);
@@ -161,6 +171,7 @@ it.each(['fresh','QA','Logistics'])('isolates invalid zero damage after %s and a
   fireEvent.click(lesson);
   expect(lesson.closest('details')).not.toHaveAttribute('open');
   click(/THỬ LẠI NHIỆM VỤ/);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   finish(false);
   expect(build).toHaveBeenCalledTimes(count+1);
   expect(build.mock.results[count].value.experiences).toHaveLength(previous==='QA'?2:1);
@@ -186,6 +197,7 @@ const estimate = (value: string) => fireEvent.change(screen.getByLabelText(/Thi�
 it('validates optional estimates without clearing cargo or explanation', () => {
   const submit = vi.fn();
   render(<Board scenario={scenario} onSubmit={submit} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   click(/AI Co-pilot/i);
   manualPlan();
   explain('Ưu tiên giao hàng');
@@ -222,15 +234,16 @@ it('explains an invalid estimate on timeout and does not call it blank', () => {
   expect(screen.getByText(/Khi hết giờ, dự toán không hợp lệ/)).toBeInTheDocument();
   expect(screen.queryByText(/Bạn đã bỏ trống/)).toBeNull();
   expect(screen.getByText(/Báo cáo kết quả nhiệm vụ/i)).toBeInTheDocument();
-  expect(screen.getByText(/Đối chiếu phương án tham chiếu AI/)).toBeInTheDocument();
-  expect(screen.getByText(/tương đương phương án tham chiếu AI. 2 tấn/)).toBeInTheDocument();
-  expect(screen.getAllByText(/Đề xuất AI làm hỏng/)).toHaveLength(1);
+  expect(screen.getByText(/Đối chiếu phương án tham khảo/)).toBeInTheDocument();
+  expect(screen.getByText(/tương đương phương án tham khảo. 2 tấn/)).toBeInTheDocument();
+  expect(screen.getAllByText(/Phương án tham khảo làm hỏng/)).toHaveLength(1);
 });
 
 it('clears manual allocations and closes advice, retaining the original deadline', () => {
   vi.useFakeTimers();
   const submit = vi.fn();
   render(<Board scenario={scenario} onSubmit={submit} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   estimate('72');
   explain('Ưu tiên giao hàng');
   act(()=>vi.advanceTimersByTime(120000));
@@ -260,6 +273,7 @@ it('resets scroll on screen changes only, including retry and returning home', (
   finish(false);
   expect(scroll).toHaveBeenCalledTimes(1);
   click(/THỬ LẠI NHIỆM VỤ/);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   expect(scroll).toHaveBeenCalledTimes(2);
   finish(false);
   click(/Về trang chủ/i);
@@ -279,8 +293,10 @@ it('keeps both experiences at home and shares the same evidence with the family 
   click(/Về trang chủ/);
   click(/VÀO TRẠM SĂN LỖI/);
   click(/VÀO BÀN LÀM VIỆC/);
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
   click(/CHẶN MỞ BÁN/i);
   fireEvent.change(screen.getByLabelText(/Tóm tắt lỗi/), {target:{value:'Kiểm tra lại quy trình thanh toán của khách.'}});
+  fireEvent.click(screen.getByRole('tab',{name:/Sơ Đồ Luồng 7 Bước/i}));
   click(/GỬI BÁO CÁO QA/i);
   fireEvent.click(screen.getAllByRole('button',{name:'Thích'})[0]);
   click(/Về trang chủ/);

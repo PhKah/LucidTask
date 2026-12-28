@@ -1,3 +1,4 @@
+import { QA_DATA_CLEANING_SCENARIO } from '../../registry/qa_data_cleaning/scenario';
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -18,7 +19,7 @@ import {
 } from '../../types/mission';
 import { Answers } from '../../types/state';
 import { Activity } from '../../types/program';
-import { activities, questions, interestLabels } from '../../engine/ScoringEngine';
+import { hintUsage, activities, questions, interestLabels } from '../../engine/ScoringEngine';
 import { ActivityInterest } from '../../types/telemetry';
 import { logisticsLesson } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
@@ -37,12 +38,10 @@ const formatVnd = (amount: number): string =>
 const formatPercent = (value: number | null) =>
   value?.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) ?? '—';
 
-function renderAiVerdictBanner(ev: MissionEvaluationResult) {
+function renderHintUsage(ev: MissionEvaluationResult) {
   return <div className="flex gap-3 border-l-4 border-accent bg-soft-gray p-4 text-sm">
     <Bot className="shrink-0" />
-    {ev.missionId === 'IND_LOG_COLDCHAIN' ? ev.performance.aiSummary
-      : ev.aiViewed ? 'Đã xem gợi ý AI. Trợ lý mô phỏng đã bỏ qua rủi ro trừ tiền ở bước 5.'
-        : 'Chưa xem gợi ý AI.'}
+    {hintUsage(ev.hintCount)}
   </div>;
 }
 
@@ -240,9 +239,9 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
         <div className="text-xs text-muted-gray mt-1">
           Bỏ sót {ev.totalExpectedFlowBugs - ev.flowBugsCaught} · Một phần {ev.flowAudits.filter(row => row.status === 'CAUGHT_PARTIAL').length} · Đúng nguyên nhân {ev.flowAudits.filter(row => row.status === 'CAUGHT_EXACT').length} · Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
         </div>
-        {ev.tabSwitchCount === 0 && (
+        {ev.flowOpened === false && (
           <div className="text-xs font-bold text-live-red mt-1">
-            Cảnh báo: Bạn đã chốt lệnh mà chưa mở Tab 2 (Sơ đồ luồng)!
+            Bạn chưa mở sơ đồ thanh toán trước khi hết giờ. Kết quả chỉ dựa trên phần bài đã thực hiện.
           </div>
         )}
       </div>
@@ -297,6 +296,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
               <div key={row.orderCode} className="p-3 flex items-start justify-between gap-3">
                 <div>
                   <div className="tabular-nums font-black text-black">{row.orderCode}</div>
+                  {row.userFlagged && <p>Thẻ bạn chọn · {QA_DATA_CLEANING_SCENARIO.rules.find(rule => rule.id === row.userFlagged)?.code}</p>}
                   <div className="text-xs text-muted-gray mt-0.5">{row.explanation}</div>
                 </div>
                 <span
@@ -496,7 +496,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
             {isLogistics ? 'Hãy kiểm tra số tấn từng lô, tải trọng xe và sức chứa kho rồi thử lại.' : 'Hãy thử lại và chốt quyết định phát hành.'}
           </p>
         )}
-        {renderAiVerdictBanner(evaluation)}
+        {renderHintUsage(evaluation)}
 
         {isLogistics ? (
           <>

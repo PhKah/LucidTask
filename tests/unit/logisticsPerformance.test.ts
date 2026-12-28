@@ -61,7 +61,7 @@ describe('Logistics operational performance', () => {
       contingencyPlanText: 'AI phạt SLA cá hồi trái cây kho lạnh '.repeat(5),
     });
     expect(independent.performance.score).toBe(score);
-    expect(independent.performance.aiOutcome).toBe('SELF');
+    expect(independent.performance.aiOutcome).toBe(aiOutcome);
     expect(result.performance.criteria.find(c => c.id === 'CRIT_BUFFERING')?.status)
       .toBe(spoiled ? 'FAIL' : 'PASS');
   });

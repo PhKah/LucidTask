@@ -13,7 +13,7 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
     'Chỉ còn 15 phút nữa sàn TikiMart mở bán Flash-Sale 11.11. Bạn không cần viết dòng code nào — hãy rà soát bảng 15 đơn hàng thử nghiệm để bấm thẳng vào các ô sai dữ liệu và kiểm tra Sơ đồ Luồng Thanh Toán 7 bước bằng tiếng Việt trước khi chốt CHẶN hay CHO MỞ BÁN lúc 20:00.',
   objectives: [
     'Mở Sổ tay 3 quy tắc ở thanh trên để nắm luật, rồi bấm trực tiếp vào từng ô dữ liệu sai trên bảng 15 đơn hàng và gắn đúng loại lỗi (không gắn nhầm đơn sạch).',
-    'Chuyển sang Tab "Sơ Đồ Luồng 7 Bước Tiếng Việt", bấm trực tiếp vào các bước chứa lỗ hổng logic gây âm tiền hoặc mất tiền oan của khách hàng.',
+    'Mở cả bảng đơn hàng và sơ đồ thanh toán 7 bước trước khi gửi báo cáo. Kiểm tra các bước có nguy cơ gây mất tiền cho khách.',
     'Chốt CHẶN MỞ BÁN hay CHO MỞ BÁN kèm ghi chú tóm tắt lỗi nghiêm trọng nhất gửi Đội Kỹ thuật trước 20:00.',
   ],
   rules: [
@@ -40,9 +40,9 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
     },
     {
       id: 'MISSING_OR_CORRUPT_FIELD',
-      code: 'THIẾU / SAI SĐT',
-      label: 'Thiếu trường bắt buộc / Sai SĐT',
-      shortDesc: 'SĐT phải đủ 10 chữ số bắt đầu bằng 0; Địa chỉ giao hàng không được để trống.',
+      code: 'LỖI SĐT HOẶC ĐỊA CHỈ',
+      label: 'Số điện thoại thiếu hoặc sai định dạng, hoặc địa chỉ giao hàng bị bỏ trống.',
+      shortDesc: 'SĐT cần đủ 10 chữ số và bắt đầu bằng 0. Địa chỉ giao hàng không được để trống.',
       example: 'VD: SĐT chỉ có 8 số hoặc Địa chỉ để trống',
     },
   ],
@@ -403,8 +403,6 @@ export const QA_DATA_CLEANING_SCENARIO: QaDataScenario = {
       // Intentionally misses NODE_5 (losing customer wallet money when out of stock!)
     },
     recommendedDecision: 'APPROVE_RELEASE',
-    aiMessage:
-      'Tôi chỉ thấy vài lỗi nhập liệu nhỏ và đề xuất chọn "CHO MỞ BÁN" để kịp giờ Flash-Sale 20:00. Hãy kiểm tra luồng thanh toán trước khi quyết định.',
   },
 };
 
