@@ -102,6 +102,30 @@
     print-color-adjust: exact !important;
   }
 
+  #root > div {
+    min-height: 0;
+    display: block;
+  }
+
+  main, main .card-hairline {
+    padding: 10px !important;
+  }
+
+  main .card-hairline, main article {
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  main article section {
+    padding-top: 5px !important;
+    margin-top: 5px !important;
+  }
+
+  main article section > * {
+    margin-top: 1px !important;
+  }
+
+  body > canvas,
   .no-print {
     display: none !important;
   }

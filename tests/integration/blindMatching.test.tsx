@@ -1,44 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import BlindMatchingCards from '../../src/components/BlindMatchingCards';
-import { IndustryRegistry } from '../../src/registry/index';
 import { ScoringEngine } from '../../src/engine/ScoringEngine';
 import { CompetencyProfile } from '../../src/types/state';
 
 describe('Blind Matching Invariant & Reveal Suite (IT-BLIND-01 & IT-REVEAL-01)', () => {
-  const allPrograms = IndustryRegistry.getAllPrograms();
-  const mockProfile: CompetencyProfile = {
-    mission_id: 'IND_LOG_COLDCHAIN',
-    mission_title: 'Logistics',
-    logic_score: 85,
-    patience_score: 90,
-    resilience_score: 82,
-    composite_score: 86,
-    qualitative_insights: ['Cẩn trọng', 'Bình tĩnh'],
-    big_five: {
-      conscientiousness: 90,
-      openness: 85,
-      emotional_stability: 82,
-      agreeableness: 78,
-      extraversion: 76,
-    },
-    big_five_weights: { conscientiousness: 50, emotional_stability: 35, openness: 15 },
-    riasec: {
-      realistic: 88,
-      enterprising: 79,
-      conventional: 76,
-      investigative: 65,
-      social: 52,
-      artistic: 44,
-      top_code: 'R-E-C',
-    },
-    ai_trap_verdict: 'TRIGGERED_AND_REJECTED',
-    criteria_breakdown: [],
-    completed_missions_count: 1,
-    confidence_level: 60,
-  };
-
-  const rankedPrograms = ScoringEngine.rankPrograms(mockProfile, allPrograms);
+  const mockProfile: CompetencyProfile = { experiences: [{ id: 'IND_LOG_COLDCHAIN', score: 76, evidence: ['40 tấn đúng hạn'], advice: 'Chưa xem', answers: {}, observations: [] }], total: 2, average: 76, riasec: {} };
+  const rankedPrograms = ScoringEngine.rankPrograms(mockProfile);
 
   it('verifies INVARIANT: real institution names MUST NOT exist in DOM before reveal (IT-BLIND-01)', () => {
     const { container } = render(
@@ -56,6 +24,10 @@ describe('Blind Matching Invariant & Reveal Suite (IT-BLIND-01 & IT-REVEAL-01)',
     expect(screen.getByText(/THẺ ALPHA/i)).toBeInTheDocument();
 
     const domHtml = container.innerHTML;
+    for (const {program} of rankedPrograms) {
+      expect(domHtml).not.toContain(program.anonymous_profile.code_name);
+      expect(domHtml).not.toContain(program.revealed_profile.institution_name);
+    }
     expect(domHtml).not.toContain('Đại học Giao thông Vận tải');
     expect(domHtml).not.toContain('Đại học Ngoại thương');
     expect(domHtml).not.toContain('Đại học Kinh tế Quốc dân');

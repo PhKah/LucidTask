@@ -1,6 +1,7 @@
 [
   {
     "id": "PROG_QA_01",
+    "activity": "data",
     "match_traits": { "weight_logic": 0.45, "weight_patience": 0.35, "weight_resilience": 0.20 },
     "anonymous_profile": {
       "code_name": "Khoa Học Dữ Liệu & Kiểm Định Chất Lượng Hệ Thống",
@@ -27,6 +28,7 @@
   },
   {
     "id": "PROG_QA_02",
+    "activity": "flow",
     "match_traits": { "weight_logic": 0.40, "weight_patience": 0.40, "weight_resilience": 0.20 },
     "anonymous_profile": {
       "code_name": "Kỹ Thuật Phần Mềm & Đảm Bảo Chất Lượng (QA / DevOps)",
@@ -53,6 +55,7 @@
   },
   {
     "id": "PROG_QA_03",
+    "activity": "flow",
     "match_traits": { "weight_logic": 0.35, "weight_patience": 0.40, "weight_resilience": 0.25 },
     "anonymous_profile": {
       "code_name": "Công Nghệ Phần Mềm Thực Chiến & Kiểm Thử Doanh Nghiệp",
@@ -79,6 +82,7 @@
   },
   {
     "id": "PROG_QA_04",
+    "activity": "data",
     "match_traits": { "weight_logic": 0.30, "weight_patience": 0.45, "weight_resilience": 0.25 },
     "anonymous_profile": {
       "code_name": "Kiểm Thử Phần Mềm Thực Hành & Vận Hành Dữ Liệu",
@@ -105,6 +109,7 @@
   },
   {
     "id": "PROG_QA_05",
+    "activity": "release",
     "match_traits": { "weight_logic": 0.35, "weight_patience": 0.35, "weight_resilience": 0.30 },
     "anonymous_profile": {
       "code_name": "Quản Trị Sản Phẩm Số & Phân Tích Hệ Thống Quốc Tế",

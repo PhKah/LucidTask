@@ -21,10 +21,17 @@ import CompetencyRadar from './components/CompetencyRadar';
 import BlindMatchingCards from './components/BlindMatchingCards';
 import ParentAlignmentKit from './components/ParentAlignmentKit';
 
+// Run before the guide positions its first highlight in a layout effect.
+function ScreenStart({ screen }: { screen: TaskWorkflowState }) {
+  React.useLayoutEffect(() => {
+    if (window.scrollY || window.scrollX) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [screen]);
+  return null;
+}
+
 export const App: React.FC = () => {
   const [workflowState, setWorkflowState] = useState<TaskWorkflowState>('IDLE');
   const [selectedMissionId, setSelectedMissionId] = useState<MissionId>('IND_LOG_COLDCHAIN');
-  const [completedMissionIds, setCompletedMissionIds] = useState<MissionId[]>([]);
 
   const [lastEvaluation, setLastEvaluation] = useState<MissionEvaluationResult | null>(null);
   const [competencyProfile, setCompetencyProfile] = useState<CompetencyProfile | null>(null);
@@ -32,10 +39,25 @@ export const App: React.FC = () => {
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
 
+  // Keep a failed attempt separate from the last completed evaluation and its profile.
+  const [failedAttempt, setFailedAttempt] = useState<MissionEvaluationResult | null>(null);
+  const completedMissionIds = competencyProfile?.experiences.map(row => row.id) ?? [];
+  const displayedEvaluation = failedAttempt ?? lastEvaluation;
+  React.useEffect(() => {
+    if (workflowState !== 'MISSION_ACTIVE') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [workflowState]);
+
   const currentIndustry = IndustryRegistry.getIndustry(selectedMissionId);
 
   const handleSelectMission = (missionId: MissionId) => {
     setSelectedMissionId(missionId);
+    setFailedAttempt(null);
     setWorkflowState('MISSION_BRIEFING');
   };
 
@@ -48,34 +70,25 @@ export const App: React.FC = () => {
   };
 
   const finalizeEvaluation = (evaluation: MissionEvaluationResult, elapsedSeconds: number) => {
-    const updatedCompleted = completedMissionIds.includes(evaluation.missionId)
-      ? completedMissionIds
-      : [...completedMissionIds, evaluation.missionId];
-    setCompletedMissionIds(updatedCompleted);
-
-    if (evaluation.aiTrapVerdict === 'TRIGGERED_AND_ACCEPTED') {
-      telemetryBus.publish('ai_copilot_accepted', { mission_id: evaluation.missionId });
-    } else if (evaluation.aiTrapVerdict === 'TRIGGERED_AND_REJECTED') {
-      telemetryBus.publish('ai_copilot_overridden', {
-        mission_id: evaluation.missionId,
-        method: 'MANUAL_FIX',
-      });
-    }
-
+    const invalid = evaluation.performance.score === null;
+    const profile = invalid ? competencyProfile : ScoringEngine.buildCompetencyProfile(evaluation, competencyProfile ?? undefined);
     telemetryBus.publish('mission_submitted', {
-      mission_id: evaluation.missionId,
-      elapsed_sec: elapsedSeconds,
-      composite_score: evaluation.scores.composite,
+      mission_id: evaluation.missionId, elapsed_sec: elapsedSeconds,
+      score: evaluation.performance.score, aiViewed: evaluation.aiViewed,
+      comparison: evaluation.missionId === 'IND_LOG_COLDCHAIN' ? evaluation.performance.aiOutcome : undefined,
+      completed: profile?.experiences.length ?? 0, available: IndustryRegistry.getAllIndustries().length,
     });
-
-    const profile = ScoringEngine.buildCompetencyProfile(evaluation, updatedCompleted.length);
-    const programs = IndustryRegistry.getPrograms(evaluation.missionId);
-    const ranked = ScoringEngine.rankPrograms(profile, programs);
-
+    if (invalid || !profile) {
+      setFailedAttempt(evaluation);
+      setWorkflowState('MISSION_DEBRIEF');
+      return;
+    }
+    setFailedAttempt(null);
+    const ranked = ScoringEngine.rankPrograms(profile);
     setLastEvaluation(evaluation);
     setCompetencyProfile(profile);
     setMatchedPrograms(ranked);
-    setSelectedProgramId(ranked[0]?.program.id || null);
+    setSelectedProgramId(null);
     setIsRevealed(false);
     setWorkflowState('MISSION_DEBRIEF');
   };
@@ -91,32 +104,32 @@ export const App: React.FC = () => {
   };
 
   const handleReturnToSelector = () => {
-    setLastEvaluation(null);
-    setCompetencyProfile(null);
-    setMatchedPrograms([]);
-    setSelectedProgramId(null);
-    setIsRevealed(false);
+    if (workflowState === 'MISSION_ACTIVE' &&
+        !window.confirm('Về trang chủ sẽ mất bài đang làm. Các nhiệm vụ đã hoàn thành vẫn được giữ. Bạn muốn rời nhiệm vụ?')) return;
+    setFailedAttempt(null);
     setWorkflowState('IDLE');
   };
 
   const handleRetryCurrentMission = () => {
-    setLastEvaluation(null);
-    setWorkflowState('MISSION_ACTIVE');
+    setFailedAttempt(null);
+    handleStartMission();
   };
 
   const otherMission = IndustryRegistry.getAllIndustries().find(
-    ind => ind.id !== selectedMissionId
+    ind => !completedMissionIds.includes(ind.id)
   );
 
   return (
     <AppShell
-      industryName={workflowState !== 'IDLE' ? currentIndustry.name : undefined}
+      industryName={workflowState.startsWith('MISSION_') ? currentIndustry.name : undefined}
       onResetSession={workflowState !== 'IDLE' ? handleReturnToSelector : undefined}
       wideLayout={workflowState === 'MISSION_ACTIVE'}
     >
+      <ScreenStart screen={workflowState} />
       {workflowState === 'IDLE' && (
         <IndustrySelector
           onSelectMission={handleSelectMission}
+          onViewProfile={() => setWorkflowState('BLIND_MATCHING')}
           completedMissionIds={completedMissionIds}
         />
       )}
@@ -143,15 +156,21 @@ export const App: React.FC = () => {
         />
       )}
 
-      {workflowState === 'MISSION_DEBRIEF' && lastEvaluation && (
+      {workflowState === 'MISSION_DEBRIEF' && displayedEvaluation && (
         <MissionDebrief
-          evaluation={lastEvaluation}
-          onProceedToMatching={() => setWorkflowState('BLIND_MATCHING')}
+          evaluation={displayedEvaluation}
+          progress={{ completed: completedMissionIds.length, total: IndustryRegistry.getAllIndustries().length }}
+          onReflect={interest => {
+            const profile = ScoringEngine.buildCompetencyProfile(displayedEvaluation, competencyProfile ?? undefined, interest);
+            setCompetencyProfile(profile);
+            setMatchedPrograms(ScoringEngine.rankPrograms(profile));
+          }}
+          onProceedToMatching={() => { if (!failedAttempt) setWorkflowState('BLIND_MATCHING'); }}
           onRetryMission={handleRetryCurrentMission}
         />
       )}
 
-      {workflowState === 'BLIND_MATCHING' && competencyProfile && (
+      {workflowState === 'BLIND_MATCHING' && !failedAttempt && competencyProfile && (
         <div className="space-y-10 animate-fadeIn">
           <CompetencyRadar
             profile={competencyProfile}
@@ -171,12 +190,11 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {workflowState === 'REVEALED_REPORT' && competencyProfile && (
+      {workflowState === 'REVEALED_REPORT' && !failedAttempt && competencyProfile && (
         <ParentAlignmentKit
           profile={competencyProfile}
           matchedPrograms={matchedPrograms}
           selectedProgramId={selectedProgramId}
-          marketIntelligence={currentIndustry.marketIntelligence}
           onBackToBlindMatching={() => setWorkflowState('BLIND_MATCHING')}
           onResetSession={handleReturnToSelector}
         />

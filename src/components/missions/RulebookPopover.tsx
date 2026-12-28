@@ -9,6 +9,7 @@ export interface RulebookItem {
 }
 
 interface RulebookPopoverProps {
+  centered?: boolean;
   buttonLabel?: string;
   title: string;
   contextSummary?: string;
@@ -20,6 +21,7 @@ interface RulebookPopoverProps {
  * Keeps rules & context out of the primary workspace viewport until needed.
  */
 export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
+  centered = false,
   buttonLabel = 'Sổ tay 3 quy tắc',
   title,
   contextSummary,
@@ -72,9 +74,9 @@ export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
         <div
           role="dialog"
           aria-label={title}
-          className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[440px] max-h-[75vh] overflow-y-auto bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3"
+          className={`fixed inset-x-3 top-20 z-50 ${centered ? 'sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2' : 'sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2'} sm:w-[440px] max-h-[75vh] overflow-y-auto bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_#000] p-4 space-y-3`}
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-black">
+          <div className={`${centered ? 'sticky -top-4 bg-white pt-2' : ''} flex items-center justify-between gap-2 pb-2 border-b-2 border-black`}>
             <div className="flex items-center gap-2">
               <span className="w-2 h-4 bg-accent inline-block flex-shrink-0" />
               <span className="text-xs font-black uppercase tracking-wider text-black">
@@ -105,14 +107,14 @@ export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
                     {idx + 1}. {rule.title}
                   </span>
                   {rule.code && (
-                    <span className="bg-black text-white px-1.5 py-0.5 text-[10px] font-mono font-bold flex-shrink-0">
+                    <span className="bg-black text-white px-1.5 py-0.5 text-xs tabular-nums font-bold flex-shrink-0">
                       {rule.code}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-neutral-800 leading-snug">{rule.detail}</p>
+                <p className="text-sm text-neutral-800 whitespace-pre-line leading-relaxed">{rule.detail}</p>
                 {rule.example && (
-                  <div className="text-[10px] font-mono text-muted-gray">{rule.example}</div>
+                  <div className="text-xs tabular-nums font-semibold text-neutral-800">{rule.example}</div>
                 )}
               </div>
             ))}

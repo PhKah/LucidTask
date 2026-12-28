@@ -106,22 +106,15 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const [releaseDecision, setReleaseDecision] = useState<ReleaseDecision | null>(null);
   const [bugReportNote, setBugReportNote] = useState<string>('');
 
-  // AI Auto-QA Trap state
+  // AI Auto-QA advice state
   const [aiTriggered, setAiTriggered] = useState<boolean>(false);
   const [aiBannerVisible, setAiBannerVisible] = useState<boolean>(false);
-  const [aiExplicitlyRejected, setAiExplicitlyRejected] = useState<boolean>(false);
-  const preAiSnapshotRef = useRef<{
-    orders: Record<string, DefectCategory>;
-    cells: Record<string, InspectableCellField>;
-    nodes: Record<string, string>;
-    decision: ReleaseDecision | null;
-  }>({ orders: {}, cells: {}, nodes: {}, decision: null });
 
   // Telemetry refs
   const startTimeRef = useRef<number>(Date.now());
   const tabSwitchCountRef = useRef<number>(0);
   const clickTimestampsRef = useRef<Record<string, number[]>>({});
-  const panicClicksRef = useRef<number>(0);
+  const rapidClicksRef = useRef<number>(0);
 
   const recordClickRate = (area: string, targetKey: string) => {
     const now = Date.now();
@@ -130,8 +123,8 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     recent.push(now);
     clickTimestampsRef.current[key] = recent;
     if (recent.length > 6) {
-      panicClicksRef.current += 1;
-      telemetryBus.publish('panic_click_flag', {
+      rapidClicksRef.current += 1;
+      telemetryBus.publish('rapid_click', {
         click_rate_per_sec: recent.length,
         area,
       });
@@ -233,38 +226,15 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   };
 
   const handleTriggerAiAutoQa = () => {
-    preAiSnapshotRef.current = {
-      orders: { ...flaggedOrders },
-      cells: { ...flaggedCells },
-      nodes: { ...flaggedNodes },
-      decision: releaseDecision,
-    };
-    setFlaggedOrders({ ...scenario.aiAutoQaTrap.flaggedOrders });
-    setFlaggedCells({});
-    setFlaggedNodes({ ...scenario.aiAutoQaTrap.flaggedNodes });
-    setReleaseDecision(scenario.aiAutoQaTrap.recommendedDecision);
     setAiTriggered(true);
     setAiBannerVisible(true);
-    setAiExplicitlyRejected(false);
 
-    telemetryBus.publish('ai_copilot_triggered', {
+    telemetryBus.publish('ai_advice_viewed', {
       mission_id: 'IND_QA_DATA',
     });
   };
 
-  const handleRejectAiAutoQa = () => {
-    setFlaggedOrders({ ...preAiSnapshotRef.current.orders });
-    setFlaggedCells({ ...preAiSnapshotRef.current.cells });
-    setFlaggedNodes({ ...preAiSnapshotRef.current.nodes });
-    setReleaseDecision(preAiSnapshotRef.current.decision);
-    setAiBannerVisible(false);
-    setAiExplicitlyRejected(true);
-
-    telemetryBus.publish('ai_copilot_overridden', {
-      mission_id: 'IND_QA_DATA',
-      method: 'EXPLICIT_BUTTON',
-    });
-  };
+  const closeAdvice = () => setAiBannerVisible(false);
 
   const handleResetAll = () => {
     setFlaggedOrders({});
@@ -274,8 +244,6 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     setExpandedNodeId(null);
     setReleaseDecision(null);
     setAiBannerVisible(false);
-    setAiTriggered(false);
-    setAiExplicitlyRejected(false);
   };
 
   const handleFinalizeSubmit = () => {
@@ -286,24 +254,23 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       releaseDecision,
       bugReportNote: bugReportNote.trim(),
       aiTriggered,
-      aiExplicitlyRejected,
       elapsedSeconds,
       tabSwitchCount: tabSwitchCountRef.current,
-      panicClicksCount: panicClicksRef.current,
+      rapidClicksCount: rapidClicksRef.current,
     });
   };
 
   const flaggedOrderCount = Object.keys(flaggedOrders).length;
   const flaggedNodeCount = Object.keys(flaggedNodes).length;
   const canSubmit = releaseDecision !== null && bugReportNote.trim().length >= 10;
-  const showEscalationNudge = flaggedOrderCount >= 3 && !aiTriggered && !aiExplicitlyRejected;
+  const showEscalationNudge = flaggedOrderCount >= 3 && !aiTriggered;
 
   const getCellClass = (orderId: string, field: InspectableCellField, alignRight = false) => {
     const isSelected = selectedCell?.orderId === orderId && selectedCell?.field === field;
     const isFlaggedCell = Boolean(flaggedOrders[orderId]) && flaggedCells[orderId] === field;
 
     return `px-2 py-2 cursor-pointer transition-colors border ${
-      alignRight ? 'text-right font-mono whitespace-nowrap' : ''
+      alignRight ? 'text-right tabular-nums whitespace-nowrap' : ''
     } ${
       isSelected
         ? 'border-2 border-accent bg-accent/15 text-black font-bold'
@@ -321,10 +288,10 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <span className="bg-accent text-black font-black px-2 py-0.5 uppercase tracking-wider">
             TRẠM SĂN LỖI QA • MỞ BÁN 20:00
           </span>
-          <span className="inline-flex items-center gap-1 font-mono text-gray-200 text-[11px]">
+          <span className="inline-flex items-center gap-1 tabular-nums text-gray-200 text-xs">
             <Clock className="w-3.5 h-3.5 text-accent" />
             <strong>{scenario.currentClock}</strong>
-            <span className="text-gray-400">→ {scenario.releaseDeadline}</span>
+            <span className="text-gray-200">→ {scenario.releaseDeadline}</span>
           </span>
         </div>
 
@@ -352,16 +319,16 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="flex items-center gap-2 text-black">
             <Bell className="w-4 h-4 text-accent flex-shrink-0" />
             <span>
-              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — dùng AI Auto-QA quét nhanh để duyệt kịp giờ đi em!&rdquo;
+              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — xem gợi ý rồi tự kiểm tra trước khi quyết định nhé!&rdquo;
             </span>
           </div>
           <button
             type="button"
             onClick={handleTriggerAiAutoQa}
-            className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-[11px] font-bold px-2.5 py-1 border border-black"
+            className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-xs font-bold px-2.5 py-1 border border-black"
           >
             <Bot className="w-3.5 h-3.5 text-accent" />
-            <span>Chạy AI Auto-QA ngay</span>
+            <span>Xem gợi ý mô phỏng</span>
           </button>
         </div>
       )}
@@ -375,26 +342,21 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="flex items-start gap-2.5 text-xs text-black max-w-3xl">
             <Bot className="w-4 h-4 text-night-navy flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-black uppercase text-night-navy mr-1.5">AI Auto-QA:</span>
+              <span className="font-black uppercase text-night-navy mr-1.5">AI Auto-QA · Trợ lý mô phỏng.</span>
               <span>{scenario.aiAutoQaTrap.aiMessage}</span>
             </div>
           </div>
           <button
             type="button"
-            onClick={handleRejectAiAutoQa}
+            onClick={closeAdvice}
             className="inline-flex items-center gap-1.5 bg-white hover:bg-soft-gray text-black text-xs font-black px-3 py-1.5 border-2 border-black flex-shrink-0"
           >
             <Undo2 className="w-3.5 h-3.5" />
-            <span>Bác bỏ AI &amp; Khôi phục</span>
+            <span>Đóng gợi ý</span>
           </button>
         </div>
       )}
 
-      {aiExplicitlyRejected && !aiBannerVisible && (
-        <div className="bg-soft-gray border border-black px-3 py-1.5 text-[11px] font-bold text-black">
-          Đã bác bỏ kết luận của AI Auto-QA — Bạn đang tự rà soát thủ công.
-        </div>
-      )}
 
       {/* Single Focal Workbench Container (Zero Fixed Sidebar) */}
       <section className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-3.5 space-y-3">
@@ -430,7 +392,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               <GitBranch className="w-3.5 h-3.5 text-accent" />
               <span>2. Sơ Đồ Luồng 7 Bước Tiếng Việt ({flaggedNodeCount} lỗi)</span>
               {!visitedFlowTab && (
-                <span className="bg-accent text-black px-1.5 py-0.5 text-[9px] font-black border border-black">
+                <span className="bg-accent text-black px-1.5 py-0.5 text-xs font-black border border-black">
                   CHƯA MỞ
                 </span>
               )}
@@ -441,16 +403,16 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
             <button
               type="button"
               onClick={handleTriggerAiAutoQa}
-              className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-[11px] font-bold px-2.5 py-1.5 border border-black transition-colors"
+              className="inline-flex items-center gap-1.5 bg-night-navy hover:bg-black text-white text-xs font-bold px-2.5 py-1.5 border border-black transition-colors"
             >
               <Bot className="w-3.5 h-3.5 text-accent" />
-              <span>AI Auto-QA: Quét lỗi tự động</span>
+              <span>AI Auto-QA · Xem gợi ý mô phỏng</span>
             </button>
 
             <button
               type="button"
               onClick={handleResetAll}
-              className="inline-flex items-center gap-1 bg-white hover:bg-soft-gray text-black text-[11px] font-bold px-2.5 py-1.5 border border-black"
+              className="inline-flex items-center gap-1 bg-white hover:bg-soft-gray text-black text-xs font-bold px-2.5 py-1.5 border border-black"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Xóa thẻ</span>
@@ -463,13 +425,13 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
          * ============================================================ */}
         {activeTab === 'DATA_GRID' && (
           <div className="space-y-2">
-            <div className="text-[11px] text-neutral-800">
+            <div className="text-xs text-neutral-800">
               Bấm thẳng vào <strong>ô dữ liệu nghi sai</strong> (Ngày, Khách, SĐT, Đơn giá, Thành tiền, Địa chỉ) để gắn cờ lỗi.
             </div>
 
             <div className="overflow-x-auto max-h-[48vh] overflow-y-auto border-2 border-black">
               <table className="w-full text-xs text-left border-collapse">
-                <thead className="bg-soft-gray border-b-2 border-black text-[10px] font-black uppercase sticky top-0 z-10">
+                <thead className="bg-soft-gray border-b-2 border-black text-xs font-black uppercase sticky top-0 z-10">
                   <tr>
                     <th className="px-2 py-2">Mã</th>
                     <th className="px-2 py-2">Ngày / Giờ</th>
@@ -509,7 +471,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                         >
                           <td
                             onClick={() => handleSelectCell(order.id, 'orderDate')}
-                            className="px-2 py-2 font-mono font-bold text-black whitespace-nowrap cursor-pointer"
+                            className="px-2 py-2 tabular-nums font-bold text-black whitespace-nowrap cursor-pointer"
                           >
                             {order.orderCode}
                           </td>
@@ -518,10 +480,10 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                           <td
                             data-testid={`order-cell-${order.id}-orderDate`}
                             onClick={() => handleSelectCell(order.id, 'orderDate')}
-                            className={`${getCellClass(order.id, 'orderDate')} font-mono whitespace-nowrap`}
+                            className={`${getCellClass(order.id, 'orderDate')} tabular-nums whitespace-nowrap`}
                           >
                             <div>{order.orderDate}</div>
-                            <div className="text-[10px] text-muted-gray">{order.orderTime}</div>
+                            <div className="text-xs text-muted-gray">{order.orderTime}</div>
                           </td>
 
                           {/* Cell: Customer Name */}
@@ -537,7 +499,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                           <td
                             data-testid={`order-cell-${order.id}-phone`}
                             onClick={() => handleSelectCell(order.id, 'phone')}
-                            className={`${getCellClass(order.id, 'phone')} font-mono whitespace-nowrap`}
+                            className={`${getCellClass(order.id, 'phone')} tabular-nums whitespace-nowrap`}
                           >
                             {order.phone}
                           </td>
@@ -552,7 +514,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
                           <td
                             onClick={() => handleSelectCell(order.id, 'totalPriceVnd')}
-                            className="px-2 py-2 text-right font-mono cursor-pointer"
+                            className="px-2 py-2 text-right tabular-nums cursor-pointer"
                           >
                             {order.quantity}
                           </td>
@@ -591,12 +553,12 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                             className="px-2 py-2 text-center whitespace-nowrap cursor-pointer"
                           >
                             {flaggedCat ? (
-                              <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-[10px] font-black uppercase">
+                              <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-xs font-black uppercase">
                                 <Bug className="w-3 h-3" />
                                 {DEFECT_BADGE_MAP[flaggedCat]}
                               </span>
                             ) : (
-                              <span className="text-[10px] font-bold text-muted-gray">—</span>
+                              <span className="text-xs font-bold text-muted-gray">—</span>
                             )}
                           </td>
                         </tr>
@@ -607,7 +569,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                             <td colSpan={10} className="px-3 py-2.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-black text-black">
-                                  Đơn <span className="font-mono">{order.orderCode}</span> • Ô{' '}
+                                  Đơn <span className="tabular-nums">{order.orderCode}</span> • Ô{' '}
                                   <span className="text-live-red">{CELL_FIELD_LABEL[selectedCell.field]}</span>:
                                 </span>
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -622,7 +584,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                                           e.stopPropagation();
                                           handleTagOrder(order.id, rule.id, selectedCell.field);
                                         }}
-                                        className={`px-2.5 py-1 text-[11px] font-black uppercase border-2 transition-colors ${
+                                        className={`px-2.5 py-1 text-xs font-black uppercase border-2 transition-colors ${
                                           isCurrentFlag
                                             ? 'bg-live-red text-white border-live-red'
                                             : isSuggested
@@ -642,7 +604,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                                         e.stopPropagation();
                                         handleTagOrder(order.id, null);
                                       }}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border border-black bg-white hover:bg-neutral-200 text-black"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold border border-black bg-white hover:bg-neutral-200 text-black"
                                     >
                                       <X className="w-3 h-3" />
                                       <span>Gỡ thẻ (Đơn sạch)</span>
@@ -667,7 +629,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
          * ============================================================ */}
         {activeTab === 'LOGIC_FLOW' && (
           <div className="space-y-2.5">
-            <div className="text-[11px] text-neutral-800">
+            <div className="text-xs text-neutral-800">
               Bấm trực tiếp vào <strong>bước chứa lỗ hổng logic</strong> gây âm tiền hoặc mất tiền oan của khách hàng để gắn cờ lỗi.
             </div>
 
@@ -698,7 +660,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                       >
                         <div className="flex items-start gap-2.5">
                           <span
-                            className={`w-6 h-6 font-mono font-black text-[11px] flex items-center justify-center flex-shrink-0 ${
+                            className={`w-6 h-6 tabular-nums font-black text-xs flex items-center justify-center flex-shrink-0 ${
                               selectedReasonId ? 'bg-live-red text-white' : 'bg-black text-white'
                             }`}
                           >
@@ -716,12 +678,12 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
                         <div className="flex-shrink-0">
                           {selectedReasonId ? (
-                            <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1 bg-live-red text-white px-2 py-0.5 text-xs font-black uppercase">
                               <Bug className="w-3 h-3" />
                               ĐÃ BÁO LỖI
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-black border border-black px-2 py-0.5 bg-white">
+                            <span className="text-xs font-bold text-black border border-black px-2 py-0.5 bg-white">
                               Kiểm tra
                             </span>
                           )}
@@ -755,7 +717,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                                 handleTagFlowNode(node.id, null);
                                 setExpandedNodeId(null);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold border border-black bg-white hover:bg-soft-gray text-black"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold border border-black bg-white hover:bg-soft-gray text-black"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 text-black" />
                               <span>Bước này hợp lệ (Gỡ thẻ)</span>
@@ -779,7 +741,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       {/* Single Compact Bottom Decision & Submit Bar */}
       <section className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_#000] p-3.5 space-y-2.5">
         {!visitedFlowTab && (
-          <div className="bg-accent/20 border border-black px-2.5 py-1 text-[11px] font-bold text-black inline-block">
+          <div className="bg-accent/20 border border-black px-2.5 py-1 text-xs font-bold text-black inline-block">
             Lưu ý: Bạn chưa mở Tab 2 (Sơ Đồ Luồng 7 Bước Tiếng Việt) để rà soát lỗi quy trình thanh toán!
           </div>
         )}
@@ -802,9 +764,9 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                 }`}
               />
               <div>
-                <div className="text-[11px] font-black uppercase">CHẶN MỞ BÁN</div>
+                <div className="text-xs font-black uppercase">CHẶN MỞ BÁN</div>
                 <div
-                  className={`text-[10px] ${
+                  className={`text-xs ${
                     releaseDecision === 'BLOCK_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
                   }`}
                 >
@@ -828,9 +790,9 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                 }`}
               />
               <div>
-                <div className="text-[11px] font-black uppercase">CHO MỞ BÁN</div>
+                <div className="text-xs font-black uppercase">CHO MỞ BÁN</div>
                 <div
-                  className={`text-[10px] ${
+                  className={`text-xs ${
                     releaseDecision === 'APPROVE_RELEASE' ? 'text-gray-300' : 'text-muted-gray'
                   }`}
                 >
@@ -844,7 +806,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="lg:col-span-5">
             <label
               htmlFor="qa-bug-report-note"
-              className="block text-[11px] font-black uppercase text-black mb-1"
+              className="block text-xs font-black uppercase text-black mb-1"
             >
               Tóm tắt lỗi nghiêm trọng nhất gửi Đội Kỹ Thuật (≥10 ký tự)
             </label>

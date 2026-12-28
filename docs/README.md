@@ -22,6 +22,11 @@ docs/
 │   ├── sprint_6_diegetic_gamification.md # [ARCHIVED v1.0] Sprint 6: Diegetic UI 3 ngành cũ (đã thay bằng v2.0 Logistics & QA)
 │   └── sprint_7_v2_1_ux_upgrade.md    # [DONE] Sprint 7: Nâng cấp UX v2.1 & Fake Door H4 (hoàn thành 5/5 Issues: ISS-01 → ISS-05)
 │
+├── demo_v2/                           # TÀI LIỆU TỔNG HỢP DEMO V2 (Chấm điểm thực chứng & Ghép theo hoạt động)
+│   ├── SCORING_AND_MATCHING_SPEC.md   # Đặc tả công thức Logistics F/B/G, QA D/L, sở thích 7 hoạt động & Matching đồng hạng
+│   ├── UX_AND_CHANGELOG_V2.md         # Tổng hợp cải tiến UI/UX, luồng phiên & lịch sử sửa lỗi từ main -> Demo V2
+│   └── VERIFICATION_AND_UAT_CHECKLIST.md # Bằng chứng 112/112 test, 12 ca giả lập, kiểm thử Chrome & checklist thủ công
+│
 ├── validation/                        # HỒ SƠ THỰC NGHIỆM ĐMST (Dành cho test thật & kế hoạch)
 │   ├── Validation_Plan.md             # Kế hoạch kiểm thử v2.1 (2 vòng Build-Measure-Learn, bỏ H3)
 │   ├── OBSERVATION_LOG_TEMPLATE.md    # Mẫu phiếu quan sát thực địa duy nhất (UAT-OBS-TEMPLATE-02)

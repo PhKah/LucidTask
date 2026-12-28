@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Snowflake, Truck, Package, Minus, X } from 'lucide-react';
 import { CargoLotId, ResourceSlotId, TransportResource } from '../../types/mission';
+import { LOGISTICS_COLDCHAIN_SCENARIO, violatesTemperature } from '../../registry/logistics_coldchain/scenario';
 
 interface AssignedLotChip {
   lotId: CargoLotId;
@@ -102,17 +103,20 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
   const overloadAmount =
     resource.maxCapacityTons !== null ? Math.max(0, assignedTons - resource.maxCapacityTons) : 0;
 
-  const hasLotB = assignedLots.some(l => l.lotId === 'LOT_B' && l.tons > 0);
-  const hasLotC = assignedLots.some(l => l.lotId === 'LOT_C' && l.tons > 0);
+  const incompatible = LOGISTICS_COLDCHAIN_SCENARIO.lots.filter(lot =>
+    assignedLots.some(item => item.lotId === lot.id && item.tons > 0) &&
+    violatesTemperature(lot, resource)
+  );
+  const tempViolationLabel = incompatible.length
+    ? 'SAI NHIỆT ĐỘ: ' + incompatible.map(lot =>
+        `${lot.name} cần ${lot.tempRequirementLabel}, hàng sẽ hỏng!`
+      ).join(' ')
+    : null;
 
-  // Instant physical temperature violation check
-  const tempViolationLabel =
-    resource.id === 'COLD_STORAGE_HP' && hasLotB
-      ? 'SAI NHIỆT ĐỘ: TRÁI CÂY +4°C BỊ ĐÔNG HỎNG!'
-      : resource.id === 'NEXT_DAY_PORT' && hasLotC
-        ? 'SAI NHIỆT ĐỘ: HÀNG -18°C BỊ RÃ ĐÔNG!'
-        : null;
-
+  const { stagingHours, lots } = LOGISTICS_COLDCHAIN_SCENARIO;
+  const timeRisk = resource.category === 'NEXT_DAY_STAGING' && lots.some(lot =>
+    lot.shelfLifeHours < stagingHours && assignedLots.some(item => item.lotId === lot.id && item.tons > 0)
+  );
   const hasViolation = isOverloaded || Boolean(tempViolationLabel);
 
   // Trigger 200ms shake whenever a violation occurs or worsens
@@ -156,6 +160,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
 
   return (
     <div
+      data-guide="slot"
       data-testid={`truck-slot-${resource.id}`}
       data-violation={hasViolation ? 'true' : 'false'}
       onDragOver={handleDragOver}
@@ -167,6 +172,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
       aria-label={`Xếp hàng vào ${resource.shortLabel}`}
       onKeyDown={e => {
         if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target !== e.currentTarget) return;
           e.preventDefault();
           onAssignClick(resource.id);
         }
@@ -184,7 +190,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
             hasViolation={hasViolation}
           />
           <div className="min-w-0">
-            <div className="text-xs font-black uppercase text-black truncate flex items-center gap-1">
+            <div className="text-xs font-black uppercase text-black flex items-center gap-1">
               {resource.category === 'COLD_STORAGE' ? (
                 <Snowflake className="w-3 h-3 text-black flex-shrink-0" />
               ) : resource.category === 'NEXT_DAY_STAGING' ? (
@@ -194,8 +200,10 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
               )}
               <span>{resource.shortLabel}</span>
             </div>
-            <div className="text-[10px] font-mono text-muted-gray">
+            <div className="text-xs tabular-nums text-muted-gray">
               {resource.departureTime} • {resource.tempRangeLabel}
+              {resource.fixedCostVnd > 0 && ` • ${(resource.fixedCostVnd / 1_000_000).toLocaleString('vi-VN')} tr/xe`}
+              {resource.costPerTonVnd > 0 && ` • ${(resource.costPerTonVnd / 1_000_000).toLocaleString('vi-VN')} tr/tấn`}
             </div>
           </div>
         </div>
@@ -203,7 +211,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
         {/* Capacity Counter */}
         <span
           data-testid={`slot-tonnage-${resource.id}`}
-          className={`font-mono text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
+          className={`tabular-nums text-xs font-black px-1.5 py-0.5 border flex-shrink-0 ${
             hasViolation
               ? 'bg-live-red text-white border-live-red'
               : assignedTons > 0
@@ -237,19 +245,28 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
       {hasViolation && (
         <div
           role="alert"
-          className="flex items-center gap-1.5 bg-live-red text-white px-2 py-1 text-[10px] font-black uppercase tracking-wide animate-pulse"
+          className="flex items-center gap-1.5 bg-live-red text-white px-2 py-1 text-xs font-black uppercase tracking-wide animate-pulse"
         >
           <AlertTriangle className="w-3 h-3 flex-shrink-0" />
-          <span className="truncate">
-            {isOverloaded ? `QUÁ TẢI +${overloadAmount} TẤN` : tempViolationLabel}
+          <span>
+            {isOverloaded && `QUÁ TẢI +${overloadAmount} TẤN`}
+            {isOverloaded && tempViolationLabel && ' • '}
+            {tempViolationLabel}
           </span>
+        </div>
+      )}
+
+      {timeRisk && (
+        <div role="alert" className="border-l-4 border-accent bg-amber-100 p-2 text-xs text-amber-950">
+          <strong>RỦI RO THỜI GIAN BẢO QUẢN</strong>
+          <p>Dự kiến lưu bãi {stagingHours} giờ. Kiểm tra giới hạn của trái cây trong Sổ tay nghiệp vụ.</p>
         </div>
       )}
 
       {/* Assigned Cargo Chips (Click -1 or X to unload) */}
       <div className="min-h-[28px] flex flex-wrap items-center gap-1.5">
         {assignedLots.length === 0 ? (
-          <span className="text-[11px] text-muted-gray">
+          <span className="text-xs text-muted-gray">
             {activeLotId && activeLotHasRemaining
               ? 'Chạm hoặc thả lô hàng vào đây'
               : 'Chưa xếp hàng'}
@@ -257,9 +274,10 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
         ) : (
           assignedLots.map(chip => (
             <div
+              data-guide="adjust"
               key={chip.lotId}
               onClick={e => e.stopPropagation()}
-              className="inline-flex items-center bg-soft-gray border border-black text-[11px] font-mono font-bold text-black"
+              className="inline-flex items-center bg-soft-gray border border-black text-xs tabular-nums font-bold text-black"
             >
               <span className="px-1.5 py-0.5">
                 {chip.code}: {chip.tons}t
@@ -268,7 +286,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
                 type="button"
                 aria-label={`Bớt 1 tấn ${chip.code} khỏi ${resource.shortLabel}`}
                 onClick={() => onDecrementLot(chip.lotId, resource.id)}
-                className="px-1 py-0.5 border-l border-hairline hover:bg-accent hover:text-black"
+                className="px-2 py-2 border-l border-hairline hover:bg-accent hover:text-black"
               >
                 <Minus className="w-3 h-3" />
               </button>
@@ -276,7 +294,7 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
                 type="button"
                 aria-label={`Dỡ hết ${chip.code} khỏi ${resource.shortLabel}`}
                 onClick={() => onClearLot(chip.lotId, resource.id)}
-                className="px-1 py-0.5 border-l border-hairline hover:bg-live-red hover:text-white"
+                className="px-2 py-2 border-l border-hairline hover:bg-live-red hover:text-white"
               >
                 <X className="w-3 h-3" />
               </button>

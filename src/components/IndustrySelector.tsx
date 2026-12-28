@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Truck,
   Bug,
-  Compass,
   X,
   BarChart3,
   RotateCcw,
@@ -23,12 +22,13 @@ import { MissionId } from '../types/mission';
 
 interface IndustrySelectorProps {
   onSelectMission: (missionId: MissionId) => void;
+  onViewProfile?: () => void;
   completedMissionIds?: MissionId[];
 }
 
 export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
   onSelectMission,
-  completedMissionIds = [],
+  onViewProfile, completedMissionIds = [],
 }) => {
   const industries = IndustryRegistry.getAllIndustries();
   const [fakeDoorCounts, setFakeDoorCounts] = useState<Record<string, number>>(() =>
@@ -67,7 +67,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
         </h1>
 
         <p className="text-sm text-neutral-800 leading-relaxed max-w-3xl">
-          Đừng đánh cược 4 năm học phí vào những mô tả ngành trên giấy. Chọn 1 nhiệm vụ bên dưới để trực tiếp điều phối hàng lạnh hoặc săn lỗi dữ liệu — sớm biết mình <strong>thực sự hợp nghề</strong> hay <strong>cần loại trừ sớm</strong>, và xem bạn có tỉnh táo hơn đề xuất của <strong>AI Co-pilot</strong> không.
+          Thử điều phối hàng lạnh hoặc kiểm tra dữ liệu. Bạn tự quyết định và có thể xem gợi ý từ trợ lý AI mô phỏng.
         </p>
       </section>
 
@@ -77,14 +77,12 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-accent inline-block" />
             <h2 className="text-sm font-black uppercase tracking-wider text-black">
-              2 Ca Trực Đang Mở Trải Nghiệm Ngay
+              {industries.length} Ca Trực Đang Mở Trải Nghiệm Ngay
             </h2>
           </div>
-          {completedMissionIds.length > 0 && (
-            <span className="text-xs font-mono font-black bg-black text-white px-2.5 py-1">
-              ĐÃ HOÀN THÀNH: {completedMissionIds.length} / 2
-            </span>
-          )}
+          {completedMissionIds.length ? <button className="btn-pill-dark text-xs" onClick={onViewProfile}>
+            Xem hồ sơ · Đã trải nghiệm {completedMissionIds.length}/{industries.length} nhiệm vụ
+          </button> : <span className="text-sm">Chưa hoàn thành nhiệm vụ nào</span>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -99,10 +97,10 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-[10px] font-black bg-accent text-black px-2 py-0.5 border border-black uppercase tracking-wider">
+                    <span className="text-xs font-black bg-accent text-black px-2 py-0.5 border border-black uppercase tracking-wider">
                       {ind.shortTag}
                     </span>
-                    <div className="flex items-center gap-1 text-xs font-mono font-bold text-black">
+                    <div className="flex items-center gap-1 text-xs tabular-nums font-bold text-black">
                       <Clock className="w-3.5 h-3.5 text-live-red" />
                       <span>{ind.durationLabel}</span>
                     </div>
@@ -119,7 +117,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
                     </div>
 
                     {isCompleted && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-black bg-soft-gray px-2 py-0.5 border border-black flex-shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-black text-black bg-soft-gray px-2 py-0.5 border border-black flex-shrink-0">
                         <CheckCircle2 className="w-3 h-3 text-accent" />
                         ĐÃ XONG
                       </span>
@@ -129,11 +127,6 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
                   <p className="text-xs text-neutral-800 leading-relaxed mb-4">
                     {ind.headline}
                   </p>
-
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted-gray mb-5">
-                    <Compass className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-                    <span>{ind.riasecFocusLabel}</span>
-                  </div>
                 </div>
 
                 <button
@@ -161,7 +154,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             <h2 className="text-xs font-black uppercase tracking-wider text-black">
               Ngành Bạn Quan Tâm Chưa Có Ở Trên? Bấm Bình Chọn Mở Sớm:
             </h2>
-            <p className="text-[11px] text-muted-gray">
+            <p className="text-xs text-muted-gray">
               Mỗi lượt bấm giúp nhóm ưu tiên xây dựng đúng ngành học sinh cần nhất ở đợt tiếp theo.
             </p>
           </div>
@@ -169,10 +162,10 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           <button
             type="button"
             onClick={() => setShowStatsDrawer(prev => !prev)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-muted-gray hover:text-black border border-hairline hover:border-black px-2.5 py-1 bg-white"
+            className="inline-flex items-center gap-1.5 text-xs tabular-nums font-bold text-muted-gray hover:text-black border border-hairline hover:border-black px-2.5 py-1 bg-white"
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>Thống kê H4 ({totalFakeDoorClicks})</span>
+            <span>Thống kê bình chọn ({totalFakeDoorClicks})</span>
           </button>
         </div>
 
@@ -189,24 +182,24 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-mono font-bold uppercase text-muted-gray">
+                    <span className="text-xs tabular-nums font-bold uppercase text-muted-gray">
                       ĐANG PHÁT TRIỂN
                     </span>
-                    <span className="text-[10px] font-mono font-black text-black">
+                    <span className="text-xs tabular-nums font-black text-black">
                       {item.riasecTag}
                     </span>
                   </div>
                   <div className="text-xs font-black text-black group-hover:text-accent transition-colors">
                     {item.name}
                   </div>
-                  <p className="text-[11px] text-muted-gray leading-snug">
+                  <p className="text-xs text-muted-gray leading-snug">
                     {item.frictionPreview}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-hairline text-[10px] font-black uppercase text-black">
+                <div className="flex items-center justify-between pt-2 border-t border-hairline text-xs font-black uppercase text-black">
                   <span>Bình chọn mở sớm</span>
-                  {clicks > 0 && <span className="font-mono text-accent">+{clicks}</span>}
+                  {clicks > 0 && <span className="tabular-nums text-accent">+{clicks}</span>}
                 </div>
               </button>
             );
@@ -221,12 +214,12 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
               <span className="text-xs font-black uppercase text-black">
-                Bảng Đếm Nhu Cầu Mở Rộng Ngành (Fake Door — H4)
+                Số lượt bình chọn theo ngành
               </span>
               <button
                 type="button"
                 onClick={() => setFakeDoorCounts(resetFakeDoorCounts())}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-live-red hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-live-red hover:underline"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Đặt lại số đếm</span>
@@ -235,8 +228,8 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               {FAKE_DOOR_INDUSTRIES.map(item => (
                 <div key={item.code} className="p-2 bg-soft-gray border border-hairline">
-                  <div className="font-bold text-[11px] text-black truncate">{item.name}</div>
-                  <div className="font-mono font-black text-sm text-black mt-0.5">
+                  <div className="font-bold text-xs text-black truncate">{item.name}</div>
+                  <div className="tabular-nums font-black text-sm text-black mt-0.5">
                     {fakeDoorCounts[item.code] || 0} lượt
                   </div>
                 </div>
@@ -261,8 +254,8 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-black">
               <div>
-                <span className="text-[10px] font-black uppercase bg-accent text-black px-2 py-0.5 border border-black">
-                  ĐÃ GHI NHẬN LƯỢT BÌNH CHỌN (H4)
+                <span className="text-xs font-black uppercase bg-accent text-black px-2 py-0.5 border border-black">
+                  ĐÃ GHI NHẬN LƯỢT BÌNH CHỌN
                 </span>
                 <h3 className="text-lg font-black uppercase text-black mt-2">
                   {activeFakeDoor.name}

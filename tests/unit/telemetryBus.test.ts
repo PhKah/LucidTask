@@ -26,11 +26,11 @@ describe('UT-BUS-01: TelemetryBus Pub/Sub & Latency Suite (v2.0)', () => {
     const specificListener = vi.fn();
     const wildcardListener = vi.fn();
 
-    const unsubSpecific = bus.subscribe('ai_copilot_triggered', specificListener);
+    const unsubSpecific = bus.subscribe('ai_advice_viewed', specificListener);
     const unsubWildcard = bus.subscribe('*', wildcardListener);
 
     const t0 = performance.now();
-    bus.publish('ai_copilot_triggered', { mission_id: 'IND_LOG_COLDCHAIN' });
+    bus.publish('ai_advice_viewed', { mission_id: 'IND_LOG_COLDCHAIN' });
     const latency = performance.now() - t0;
 
     expect(latency).toBeLessThan(50);
@@ -38,10 +38,7 @@ describe('UT-BUS-01: TelemetryBus Pub/Sub & Latency Suite (v2.0)', () => {
     expect(wildcardListener).toHaveBeenCalledTimes(1);
 
     unsubSpecific();
-    bus.publish('ai_copilot_overridden', {
-      mission_id: 'IND_LOG_COLDCHAIN',
-      method: 'EXPLICIT_BUTTON',
-    });
+    bus.publish('ai_advice_viewed', { mission_id: 'IND_QA_DATA' });
 
     expect(specificListener).toHaveBeenCalledTimes(1);
     expect(wildcardListener).toHaveBeenCalledTimes(2);

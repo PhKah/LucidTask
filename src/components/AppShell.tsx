@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Home } from 'lucide-react';
 
 interface AppShellProps {
   industryName?: string;
@@ -15,7 +15,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   return (
-    <div className="min-h-screen bg-white text-black flex flex-col font-roboto">
+    <div className="min-h-screen bg-white text-black flex flex-col font-sans">
       {/* Editorial Hard-News Header Bar (Decision-Only: Zero decorative badges) */}
       <header
         role="banner"
@@ -24,8 +24,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-3.5 h-3.5 bg-accent flex-shrink-0" />
           <button
+            title={onResetSession ? 'Về trang chủ' : undefined}
             onClick={onResetSession}
-            className="font-black text-base sm:text-lg tracking-wider uppercase font-roboto text-left hover:opacity-90 flex items-center gap-2 flex-shrink-0"
+            className="font-black text-base sm:text-lg tracking-wider uppercase font-sans text-left hover:opacity-90 flex items-center gap-2 flex-shrink-0"
           >
             <span>LUCIDTASK</span>
             <span className="text-accent text-xs font-normal">v2.1</span>
@@ -47,8 +48,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               className="inline-flex items-center gap-1.5 text-gray-200 hover:text-white transition-colors px-2.5 py-1 border border-gray-700 hover:border-white"
               title="Quay về màn hình chọn nhiệm vụ"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline font-bold">Đổi nhiệm vụ</span>
+              <Home className="w-3.5 h-3.5" />
+              <span className="font-bold">Về trang chủ</span>
             </button>
           )}
         </div>
@@ -64,7 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-hairline py-3 px-6 text-center text-[11px] text-muted-gray no-print">
+      <footer className="border-t border-hairline py-3 px-6 text-center text-xs text-muted-gray no-print">
         LucidTask — Nền tảng Hướng nghiệp Thực chứng © 2026.
       </footer>
     </div>

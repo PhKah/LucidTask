@@ -15,7 +15,6 @@ export interface MissionIndustryModule {
   shortTag: string;
   headline: string;
   durationLabel: string;
-  riasecFocusLabel: string;
   keyHighlights: string[];
   scenario: LogisticsScenario | QaDataScenario;
   programs: EducationalProgram[];
@@ -29,11 +28,10 @@ export const registry: Record<MissionId, MissionIndustryModule> = {
     shortTag: 'LOGISTICS & CHUỖI LẠNH',
     headline: logIndustry.headline,
     durationLabel: '10–15 phút',
-    riasecFocusLabel: 'Realistic (45%) • Enterprising (30%) • Conventional (25%)',
     keyHighlights: [
-      'Bảng điều phối 3 cột thực chiến với Bảng thống kê thụ động (tự kiểm soát tải trọng 15t / 5t)',
-      'Bài toán đánh đổi thiệt hại tài chính (phạt trễ SLA vs. nguy cơ hỏng hàng qua đêm)',
-      'Cạm bẫy AI Co-pilot & Bản giải trình gửi Giám đốc Vận hành',
+      'Phân bổ hàng lên xe, vào kho hoặc bãi chờ và kiểm tra cảnh báo',
+      'Bài toán đánh đổi thiệt hại tài chính (giữa tiền phạt trễ SLA và nguy cơ hỏng hàng qua đêm)',
+      'Gợi ý mô phỏng AI Co-pilot & Bản giải trình gửi Giám đốc Vận hành',
     ],
     scenario: LOGISTICS_COLDCHAIN_SCENARIO,
     programs: logPrograms as unknown as EducationalProgram[],
@@ -45,11 +43,10 @@ export const registry: Record<MissionId, MissionIndustryModule> = {
     shortTag: 'QA & LÀM SẠCH DỮ LIỆU (THAY LẬP TRÌNH)',
     headline: qaIndustry.headline,
     durationLabel: '10–15 phút',
-    riasecFocusLabel: 'Investigative (50%) • Conventional (35%) • Realistic (15%)',
     keyHighlights: [
       'Săn lỗi trực tiếp trên Bảng 15 đơn hàng (sai ngày, giá âm, sai tổng, trùng khách, thiếu SĐT)',
       'Kiểm thử Sơ đồ Luồng Thanh toán 100% bằng Tiếng Việt — 0 dòng code',
-      'Cạm bẫy AI Auto-QA & Quyết định Chặn/Duyệt Release 20:00',
+      'Gợi ý mô phỏng AI Auto-QA & Quyết định Chặn/Duyệt Release 20:00',
     ],
     scenario: QA_DATA_CLEANING_SCENARIO,
     programs: qaPrograms as unknown as EducationalProgram[],
@@ -63,7 +60,7 @@ export const IndustryRegistry = {
   },
 
   getAllIndustries(): MissionIndustryModule[] {
-    return [registry.IND_LOG_COLDCHAIN, registry.IND_QA_DATA];
+    return Object.values(registry);
   },
 
   getLogisticsScenario(): LogisticsScenario {
@@ -79,10 +76,7 @@ export const IndustryRegistry = {
   },
 
   getAllPrograms(): EducationalProgram[] {
-    return [
-      ...(logPrograms as unknown as EducationalProgram[]),
-      ...(qaPrograms as unknown as EducationalProgram[]),
-    ];
+    return Object.values(registry).flatMap(ind => ind.programs);
   },
 
   getMarketIntelligence(id: MissionId): IndustryMarketIntelligence {
