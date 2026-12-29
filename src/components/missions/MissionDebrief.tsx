@@ -46,7 +46,7 @@ function renderHintUsage(ev: MissionEvaluationResult) {
 }
 
 function LogisticsLesson({ ev }: { ev: LogisticsEvaluationResult }) {
-  const { capacity, waiting, salmonYardDamage, frozen, fruitTons, salmonTons } = logisticsLesson();
+  const { capacity, waiting, butterYardDamage, frozen, fruitTons, butterTons } = logisticsLesson();
   const total = ev.performance.totalTons;
   return (
     <div className="border-2 border-black p-4 text-sm space-y-3">
@@ -57,13 +57,13 @@ function LogisticsLesson({ ev }: { ev: LogisticsEvaluationResult }) {
           <li>{frozen.totalTons} tấn thủy sản cần {frozen.tempRequirementLabel}. Xe chiều không đủ lạnh, nên đưa cả lô vào kho HP.</li>
           <li>Còn {waiting} tấn cần chọn cách xử lý. So sánh thiệt hại, chưa gồm chi phí vận hành.
             <ul className="list-disc pl-4">
-              <li>Cá hồi trong kho còn tốt, phạt trễ {formatVnd(ev.optimalDamageVnd)}.</li>
-              <li>Trái cây ngoài bãi quá hạn, mất {formatVnd(ev.baselineWrongDamageVnd)}.</li>
-              <li>Cá hồi ngoài bãi hỏng, mất {formatVnd(salmonYardDamage)}.</li>
+              <li>Bơ sữa trong kho ở −18°C còn tốt. Chờ từ 14:30 đến 03:30 là 13 giờ. Hạn giao 18:00 hôm nay, đến 06:00 sáng mai nên trễ 12 giờ. Phạt {waiting} × 12 × 3 triệu đồng = {formatVnd(ev.optimalDamageVnd)}.</li>
+              <li>Trái cây chờ 13 giờ ngoài bãi, vượt giới hạn 12 giờ, mất {formatVnd(ev.baselineWrongDamageVnd)}.</li>
+              <li>Bơ sữa ngoài bãi hỏng, mất {formatVnd(butterYardDamage)}.</li>
             </ul>
           </li>
-          <li>Phạt trễ thấp hơn giá trị hàng hỏng. Chở {salmonTons} tấn cá hồi và {fruitTons} tấn trái cây.
-            Lưu kho {waiting} tấn cá hồi cùng {frozen.totalTons} tấn thủy sản, không để hàng ngoài bãi.
+          <li>Phạt trễ thấp hơn giá trị hàng hỏng. Chở {butterTons} tấn bơ sữa và {fruitTons} tấn trái cây.
+            Lưu kho {waiting} tấn bơ sữa cùng {frozen.totalTons} tấn thủy sản, không để hàng ngoài bãi.
             Thiệt hại {formatVnd(ev.optimalDamageVnd)}, vận hành {formatVnd(ev.optimalOperatingCostVnd)}, tổng chi phí {formatVnd(ev.performance.optimalCostVnd)}.</li>
         </ol>
       </details>
@@ -138,13 +138,13 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
 
       <div className="p-4 border-2 border-black bg-accent/15">
         <div className="text-xs font-black uppercase text-black">
-          Mức tối ưu chuẩn (Giữ 2t Cá hồi #A trong kho ở 0°C)
+          Mức tối ưu chuẩn (Giữ 2t Bơ sữa #A trong kho ở −18°C)
         </div>
         <div className="text-xl tabular-nums font-black text-black mt-1">{formatVnd(ev.optimalDamageVnd)}</div>
         <div className="text-xs mt-2">Chi phí vận hành riêng · {formatVnd(ev.optimalOperatingCostVnd)}</div>
         <div className="font-bold text-sm mt-2">Tổng chi phí {formatVnd(ev.performance.optimalCostVnd)}</div>
         <div className="text-xs text-neutral-900 mt-1">
-          Giao trễ 2 tấn cá hồi từ kho. Hàng không hỏng.
+          Giao trễ 2 tấn bơ sữa từ kho. Hàng không hỏng.
         </div>
       </div>
 

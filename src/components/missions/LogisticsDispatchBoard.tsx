@@ -220,7 +220,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const missing = scenario.lots.filter(lot => getLotRemaining(lot.id) > 0)
     .map(lot => `${lot.name} còn ${getLotRemaining(lot.id)}t`);
   const fruit = scenario.lots.find(lot => lot.id === 'LOT_B')!;
-  const salmon = scenario.lots.find(lot => lot.id === 'LOT_A')!;
+  const butter = scenario.lots.find(lot => lot.id === 'LOT_A')!;
   const yard = scenario.resources.find(resource => resource.id === 'NEXT_DAY_PORT')!;
 
   // Escalation Beat (Game Design #1): Mid-task manager nudge once >= 12t placed
@@ -248,7 +248,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           <RulebookPopover centered
             buttonLabel="Sổ tay nghiệp vụ"
             title="Sổ tay Điều phối Chuỗi Lạnh"
-            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Kho HP chứa 15 tấn. Chuyến 03:30 giao lúc 06:00 sáng mai. Tổng chi phí gồm phí xe, phí kho, hàng hỏng và phạt trễ. Chỉ dự toán hai khoản sau. Điểm xét tổng chi phí, hàng còn tốt và số tấn giao đúng hạn so với mức khả thi."
+            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Xe chạy ở +4°C, giao lúc 17:30 hoặc 18:00 đều đúng hạn lô A. Kho HP chứa 15 tấn ở −18°C. Trong bài mô phỏng, phần hàng bảo quản sai được tính mất toàn bộ giá trị, không cộng phạt trễ. Chuyến 03:30 giao lúc 06:00 sáng mai. Tổng chi phí gồm phí xe, phí kho, hàng hỏng và phạt trễ. Chỉ dự toán hai khoản sau. Điểm xét tổng chi phí, hàng còn tốt và số tấn giao đúng hạn so với mức khả thi."
             rules={scenario.lots.map((lot): RulebookItem => ({
               code: lot.code,
               title: lot.name,
@@ -263,7 +263,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               example: `Thiệt hại khi hỏng hoàn toàn: ${lot.valuePerTonVnd / 1_000_000} triệu đồng/tấn.`,
             })).concat({
               title: 'Bãi chờ',
-              detail: `Đây là nơi tập kết tạm hàng chưa đi chiều nay, không có hệ thống lạnh và không thu phí lưu kho. Chờ ${scenario.stagingHours} giờ đến chuyến ${yard.departureTime}, dự kiến giao lúc ${yard.arrivalTime}. Kiểm tra nhiệt độ và thời gian cho phép của từng lô. Trái cây chỉ được chờ ${fruit.shelfLifeHours} giờ. Với hạn giao 18:00 hôm nay, hàng còn tốt của lô A đến lúc 06:00 sáng mai sẽ trễ ${salmon.nextDayDelayHours} giờ.`,
+              detail: `Đây là nơi tập kết tạm hàng chưa đi chiều nay, không có hệ thống lạnh và không thu phí lưu kho. Chờ ${scenario.stagingHours} giờ đến chuyến ${yard.departureTime}, dự kiến giao lúc ${yard.arrivalTime}. Kiểm tra nhiệt độ và thời gian cho phép của từng lô. Trái cây chỉ được chờ ${fruit.shelfLifeHours} giờ. Với hạn giao 18:00 hôm nay, hàng còn tốt của lô A đến lúc 06:00 sáng mai sẽ trễ ${butter.nextDayDelayHours} giờ.`,
             })}
           />
           </div>

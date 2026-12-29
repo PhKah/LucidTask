@@ -49,7 +49,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
 
     fireEvent.click(screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i }));
     const handbook = screen.getByRole('dialog');
-    for (const amount of [250, 80, 120]) {
+    for (const amount of [200, 80, 120]) {
       expect(handbook).toHaveTextContent(`${amount} triệu đồng/tấn`);
     }
     expect(handbook).toHaveTextContent('3 triệu đồng/tấn/giờ');
@@ -88,7 +88,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.change(screen.getByLabelText(/Lý do chọn phương án đánh đổi/i), {
       target: {
         value:
-          'Bác bỏ AI để lại trái cây hỏng 160tr. Cứu đủ 14t trái cây, giữ 2t cá hồi chịu phạt 72tr.',
+          'Bác bỏ AI để lại trái cây hỏng 160tr. Cứu đủ 14t trái cây, giữ 2t bơ sữa chịu phạt 72tr.',
       },
     });
     fireEvent.click(screen.getByRole('button', { name: /CHỐT LỆNH ĐIỀU PHỐI/i }));
@@ -151,7 +151,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
 
     for (const [lot, slot, temperature] of [
-      ['LOT_A', 'NEXT_DAY_PORT', '0°C đến +4°C'],
+      ['LOT_A', 'NEXT_DAY_PORT', 'mát +2°C đến +4°C hoặc đông −25°C đến −10°C'],
       ['LOT_C', 'VAN_1', '-18°C trở xuống'],
     ]) {
       fireEvent.click(screen.getByTestId(`cargo-lot-${lot}`));
@@ -196,7 +196,7 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   allocation.LOT_C.COLD_STORAGE_HP = 9;
   allocation.LOT_C.TRUCK_20FT = 1;
   const evaluation = evaluateLogisticsMission({
-    allocation, estimatedDamageMillionVnd: 1030, contingencyPlanText: 'Điều chỉnh phân bổ',
+    allocation, estimatedDamageMillionVnd: 930, contingencyPlanText: 'Điều chỉnh phân bổ',
     aiTriggered: true, elapsedSeconds: 120, editCount: 8, rapidClicksCount: 0,
   });
   expect(evaluation.performance.aiOutcome).toBe('INSUFFICIENT');
@@ -204,18 +204,18 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   expect(screen.getByText(/chưa thể so sánh hiệu quả với phương án tham khảo/)).toBeInTheDocument();
   expect(screen.getByText('Không hợp lệ')).toBeInTheDocument();
   const report = screen.getByTestId('consequence-dispatch-card');
-  expect(report).toHaveTextContent('Cá hồi tươi hỏng 2 tấn');
-  expect(report).toHaveTextContent('500 triệu đồng');
+  expect(report).toHaveTextContent('Bơ sữa nhập khẩu hỏng 2 tấn');
+  expect(report).toHaveTextContent('400 triệu đồng');
   expect(report).toHaveTextContent('Trái cây nhiệt đới hỏng 2 tấn');
   expect(report).toHaveTextContent('Thủy sản đông sâu hỏng 1 tấn');
   expect(report).toHaveTextContent('252 triệu đồng');
-  expect(report).toHaveTextContent('1032 triệu đồng');
-  expect(screen.getByText('1.032.000.000đ')).toBeInTheDocument();
+  expect(report).toHaveTextContent('932 triệu đồng');
+  expect(screen.getByText('932.000.000đ')).toBeInTheDocument();
   expect(screen.getByText(/Thấp hơn thực tế 2.000.000đ/)).toBeInTheDocument();
   expect(screen.getByRole('row', { name: /Xe tải lạnh 20ft/ })).toHaveTextContent(/Đúng tải.*Thủy sản đông sâu hỏng/);
   expect(screen.getByRole('row', { name: /Kho lạnh Hải Phòng/ })).toHaveTextContent(/16 tấn.*QUÁ TẢI/);
   expect(screen.queryByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText(/Phương án tham khảo.*160 triệu.*1032 triệu/)).toHaveLength(1);
+  expect(screen.getAllByText(/Phương án tham khảo.*160 triệu.*932 triệu/)).toHaveLength(1);
 });
 
 it('audits the latest partial allocation on timeout without an official score', () => {

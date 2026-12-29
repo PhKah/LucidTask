@@ -33,12 +33,11 @@ export interface CargoLot {
   code: string;
   name: string;
   totalTons: number;
-  shelfLifeHours: number;
+  shelfLifeHours?: number;
   nextDayDelayHours: number;
   shelfLifeLabel: string;
   tempRequirementLabel: string;
-  minTempC: number;
-  maxTempC: number;
+  temperatureRanges: readonly (readonly [min: number, max: number])[];
   deadlineLabel: string;
   slaPenaltyPerTonPerHourVnd: number;
   valuePerTonVnd: number;

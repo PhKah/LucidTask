@@ -8,7 +8,7 @@ const hints: Record<MissionId, string[]> = {
   IND_LOG_COLDCHAIN: [
     'Hãy so sánh tổng khối lượng hàng hóa với tổng sức chứa của các xe chiều nay. Bạn cần xử lý lượng hàng còn lại như thế nào?',
     'Hãy phân biệt hàng có thể giao trễ mà vẫn bảo quản được với hàng sẽ hỏng nếu phải chờ quá lâu.',
-    'Sau khi dành chỗ bảo quản cho thủy sản đông sâu, hãy tính lượng hàng không thể chở chiều nay. Với 2 tấn cần cân nhắc, thử so sánh tiền phạt khi lưu kho 2 tấn cá hồi với thiệt hại khi để 2 tấn trái cây ngoài bãi.',
+    'Sau khi dành chỗ bảo quản cho thủy sản đông sâu, hãy tính lượng hàng không thể chở chiều nay. Với 2 tấn cần cân nhắc, thử so sánh tiền phạt khi lưu kho 2 tấn bơ sữa với thiệt hại khi để 2 tấn trái cây ngoài bãi.',
   ],
   IND_QA_DATA: [
     'Hãy kiểm tra cả dữ liệu đơn hàng và quy trình thanh toán trước khi đưa ra quyết định mở bán.',

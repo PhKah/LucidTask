@@ -72,3 +72,12 @@ it('handles denied access and quota errors', () => {
     expect(removeSession()).toBe(false);
   } finally { get.mockRestore(); set.mockRestore(); remove.mockRestore(); }
 });
+
+it('rejects an obsolete Logistics score on replay while retaining QA', () => {
+  const allocation = structuredClone(IndustryRegistry.getLogisticsScenario().aiCopilotTrapAllocation);
+  Object.assign(allocation.LOT_A, { TRUCK_20FT: 12, COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 2 });
+  sessionStorage.setItem(sessionKey, JSON.stringify({
+    schemaVersion: 1, records: { IND_LOG_COLDCHAIN: { ...log, allocation, score: 53 }, IND_QA_DATA: qa },
+  }));
+  expect(loadSession().records).toEqual({ IND_QA_DATA: qa });
+});

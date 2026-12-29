@@ -39,7 +39,7 @@ function verify(base: LogisticsSubmission | QaSubmission, score: number) {
 }
 
 it.each([
-  [100, optimalAllocation], [76, reference], [66, tradeoff], [53, expensive],
+  [100, optimalAllocation], [76, reference], [69, tradeoff], [54, expensive],
 ] as const)('preserves Logistics costs, evidence and ranking at %i points for all counts', (score, allocation) => {
   verify({ ...common, allocation, estimatedDamageMillionVnd: null, contingencyPlanText: '', editCount: 3 }, score);
 });

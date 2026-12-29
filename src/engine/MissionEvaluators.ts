@@ -185,7 +185,7 @@ function auditAllocation(input: LogisticsAllocationMatrix) {
       const tons = alloc[lot.id][resource.id];
       if (!tons) continue;
       const wrongTemperature = violatesTemperature(lot, resource);
-      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours < scenario.stagingHours;
+      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours !== undefined && lot.shelfLifeHours < scenario.stagingHours;
       if (wrongTemperature || expired) {
         spoiledTons += tons;
         const reason = expired
@@ -201,7 +201,7 @@ function auditAllocation(input: LogisticsAllocationMatrix) {
     }
     const penaltyVnd = lateTons * lot.nextDayDelayHours * lot.slaPenaltyPerTonPerHourVnd;
     if (lateTons) {
-      lossDetails.push(`${lot.name} lưu kho ở 0°C còn nguyên chất lượng. Phạt giao trễ ${lateTons} tấn × ${lot.nextDayDelayHours} giờ × ${formatMillion(lot.slaPenaltyPerTonPerHourVnd)} đồng = ${formatMillion(penaltyVnd)} đồng.`);
+      lossDetails.push(`${lot.name} lưu kho ở −18°C còn nguyên chất lượng. Phạt giao trễ ${lateTons} tấn × ${lot.nextDayDelayHours} giờ × ${formatMillion(lot.slaPenaltyPerTonPerHourVnd)} đồng = ${formatMillion(penaltyVnd)} đồng.`);
     }
     return {
       allocatedTons: totals.perLotAllocated[lot.id],
@@ -272,10 +272,10 @@ export function logisticsLesson() {
     capacity: LOGISTICS_COLDCHAIN_SCENARIO.resources.reduce((sum, r) =>
       sum + (r.category === 'AFTERNOON_VEHICLE' ? r.maxCapacityTons ?? 0 : 0), 0),
     waiting,
-    salmonYardDamage: auditAllocation(alternative).spoilageDamageVnd,
+    butterYardDamage: auditAllocation(alternative).spoilageDamageVnd,
     frozen: LOGISTICS_COLDCHAIN_SCENARIO.lots.find(lot => lot.id === 'LOT_C')!,
     fruitTons: bestPlan.totals.perLotAllocated.LOT_B,
-    salmonTons: bestPlan.totals.perLotAllocated.LOT_A - waiting,
+    butterTons: bestPlan.totals.perLotAllocated.LOT_A - waiting,
   };
 }
 

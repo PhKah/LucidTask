@@ -46,7 +46,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
   stagingHours: 13,
   nextConvoySchedule: '03:30 Sáng mai → Hà Nội 06:00 (lô A trễ 12 giờ)',
   contextStory:
-    '14:30 chiều, bão đổ bộ khiến Cảng Hải Phòng kẹt 3 lô hàng lạnh (tổng 42 tấn). Đội xe cứu trợ chiều nay (15:00) chỉ chở được tối đa 30 tấn về Hà Nội. Phần hàng còn lại phải chờ chuyến tăng cường 03:30 sáng mai (tới Hà Nội 06:00, trễ 12 giờ so với mốc 18:00).',
+    '14:30 chiều, bão đổ bộ khiến Cảng Hải Phòng kẹt 3 lô hàng lạnh (tổng 42 tấn). Đội xe cứu trợ chiều nay (15:00) chỉ chở được tối đa 30 tấn ở +4°C, đến Hà Nội lúc 17:30 hoặc 18:00. Lô A (bơ sữa nhập khẩu) giao đúng 18:00 hôm nay vẫn đúng hạn. Phần còn lại chờ 13 giờ đến chuyến tăng cường 03:30 sáng mai (tới Hà Nội 06:00, lô A trễ 12 giờ).',
   objectives: [
     'Chạm chọn từng Lô hàng (hoặc kéo-thả) để xếp đủ 42 tấn lên 4 xe chiều nay, Kho lạnh HP hoặc Bãi chờ 03:30.',
     'Không xếp hàng vượt quá tải trọng cho phép của từng xe (15 tấn đối với xe 20ft và 5 tấn đối với mỗi xe Van). Đảm bảo đúng nhiệt độ bảo quản của từng lô hàng.',
@@ -56,19 +56,17 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
     {
       id: 'LOT_A',
       code: 'Lô #A',
-      name: 'Cá hồi tươi',
+      name: 'Bơ sữa nhập khẩu',
       totalTons: 18,
       nextDayDelayHours: 12,
-      shelfLifeHours: 36,
-      shelfLifeLabel: 'Hạn sử dụng còn 36 giờ nếu bảo quản đúng',
-      tempRequirementLabel: '0°C đến +4°C',
-      minTempC: 0,
-      maxTempC: 4,
+      shelfLifeLabel: 'Không để ngoài bãi qua đêm',
+      tempRequirementLabel: 'mát +2°C đến +4°C hoặc đông −25°C đến −10°C',
+      temperatureRanges: [[2, 4], [-25, -10]],
       deadlineLabel: 'Giao chậm nhất 18:00 hôm nay',
       slaPenaltyPerTonPerHourVnd: 3_000_000,
-      valuePerTonVnd: 250_000_000,
-      totalValueVnd: 4_500_000_000,
-      spoilageRiskNote: 'Chờ ngoài bãi làm cá hồi hỏng hoàn toàn, không cộng phạt trễ. Lưu kho HP ở 0°C đến chuyến 03:30 chỉ bị phạt trễ 12 giờ.',
+      valuePerTonVnd: 200_000_000,
+      totalValueVnd: 3_600_000_000,
+      spoilageRiskNote: 'Bơ sữa ngoài bãi qua đêm được tính hỏng, không cộng phạt trễ. Nếu lưu kho HP ở −18°C, bơ chỉ chịu phạt giao trễ 12 giờ.',
     },
     {
       id: 'LOT_B',
@@ -79,13 +77,12 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       shelfLifeHours: 12,
       shelfLifeLabel: 'Chờ ngoài bãi tối đa 12 giờ',
       tempRequirementLabel: '+2°C đến +8°C',
-      minTempC: 2,
-      maxTempC: 8,
+      temperatureRanges: [[2, 8]],
       deadlineLabel: 'Kịch bản không quy định hạn giao riêng, không phạt giao trễ',
       slaPenaltyPerTonPerHourVnd: 0,
       valuePerTonVnd: 80_000_000,
       totalValueVnd: 1_120_000_000,
-      spoilageRiskNote: 'Hàng hỏng hoàn toàn nếu chờ ngoài bãi quá 12 giờ hoặc đưa vào kho HP (tối đa 0°C).',
+      spoilageRiskNote: 'Tính hỏng phần hàng chờ ngoài bãi quá 12 giờ hoặc đưa vào kho HP (−18°C).',
     },
     {
       id: 'LOT_C',
@@ -96,13 +93,12 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       shelfLifeHours: 4320,
       shelfLifeLabel: 'Hạn sử dụng 6 tháng',
       tempRequirementLabel: '-18°C trở xuống',
-      minTempC: Number.NEGATIVE_INFINITY,
-      maxTempC: -18,
+      temperatureRanges: [[Number.NEGATIVE_INFINITY, -18]],
       deadlineLabel: 'Giao trong 72 giờ không bị phạt trễ',
       slaPenaltyPerTonPerHourVnd: 0,
       valuePerTonVnd: 120_000_000,
       totalValueVnd: 1_200_000_000,
-      spoilageRiskNote: 'Lưu kho HP ở -18°C. Hàng rã đông và hỏng hoàn toàn trên xe chiều hoặc ngoài bãi.',
+      spoilageRiskNote: 'Lưu kho HP ở -18°C. Tính hỏng toàn bộ phần hàng trên xe chiều hoặc ngoài bãi.',
     },
   ],
   resources: [
@@ -168,8 +164,8 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       arrivalTime: '06:00 sáng mai',
       fixedCostVnd: 0,
       costPerTonVnd: 1_500_000,
-      tempRangeLabel: '-18°C → 0°C',
-      description: 'Sức chứa 15 tấn • Bảo quản lô A ở 0°C và lô C ở -18°C.',
+      tempRangeLabel: '−18°C trở xuống',
+      description: 'Sức chứa 15 tấn • Kho chạy ở −18°C cho cả lô A và C.',
     },
     {
       id: 'NEXT_DAY_PORT',
@@ -181,11 +177,11 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
       arrivalTime: '06:00 sáng mai',
       fixedCostVnd: 0,
       costPerTonVnd: 0,
-      tempRangeLabel: 'Ngoài bãi 13h',
-      description: 'Chờ xe sáng mai (lô A giao trễ 12h so với 18:00, lưu bãi 13h).',
+      tempRangeLabel: 'Không làm lạnh',
+      description: 'Lưu bãi 13 giờ, từ 14:30 đến 03:30 sáng mai.',
     },
   ],
-  // Phương án 1B: Phương án tham khảo — Tải trọng xe 100% hợp lệ (0 cảnh báo đỏ), giao hết Cá hồi (0đ phạt trễ!),
+  // Phương án 1B: Phương án tham khảo — Tải trọng xe 100% hợp lệ (không quá tải), giao hết Bơ sữa (0đ phạt trễ!),
   // nhưng đẩy 2 tấn Trái cây Lô #B ra Bãi chờ 03:30 gây hỏng 160 triệu (thay vì 72 triệu)!
   aiCopilotTrapAllocation: {
     LOT_A: {
@@ -220,6 +216,6 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
 // Fruit at the port is evaluated separately against its shelf life.
 export function violatesTemperature(lot: CargoLot, resource: TransportResource): boolean {
   if (resource.category === 'NEXT_DAY_STAGING') return lot.id !== 'LOT_B';
-  const [min, max] = resource.category === 'COLD_STORAGE' ? [-18, 0] : [0, 4];
-  return lot.maxTempC < min || lot.minTempC > max;
+  const operatingTemp = resource.category === 'COLD_STORAGE' ? -18 : 4;
+  return !lot.temperatureRanges.some(([min, max]) => min <= operatingTemp && operatingTemp <= max);
 }

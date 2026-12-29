@@ -21,14 +21,14 @@ describe('Logistics operational performance', () => {
     const split = structuredClone(optimalAllocation);
     Object.assign(split.LOT_A, { COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 1 });
     const result = evaluate(split);
-    expect(result.totalFinancialDamageVnd).toBe(286e6);
+    expect(result.totalFinancialDamageVnd).toBe(236e6);
     expect(result.transportAndStorageCostVnd).toBe(33e6);
     expect(result.performance).toMatchObject({
-      totalCostVnd: 319e6, score: 66, aiOutcome: 'TRADEOFF',
+      totalCostVnd: 269e6, score: 69, aiOutcome: 'TRADEOFF',
       aiSummary: expect.stringContaining('đánh đổi'),
     });
-    expect(result.performance.aiComparison).toContain('Tổng chi phí tăng 127,5 triệu');
-    const less = { spoiledTons: 1, totalCostVnd: 319e6, onTimeTons: 40, totalFinancialDamageVnd: 286e6 };
+    expect(result.performance.aiComparison).toContain('Tổng chi phí tăng 77,5 triệu');
+    const less = { spoiledTons: 1, totalCostVnd: 269e6, onTimeTons: 40, totalFinancialDamageVnd: 236e6 };
     const more = { spoiledTons: 2, totalCostVnd: 191.5e6, onTimeTons: 40, totalFinancialDamageVnd: 160e6 };
     expect(compareDispatch(more, less).tradeoff).toBe(true);
     expect(compareDispatch(more, less).detail).toContain('Hàng hỏng tăng 1 tấn');
@@ -36,14 +36,14 @@ describe('Logistics operational performance', () => {
     const best = evaluate(optimalAllocation).performance.aiComparison;
     for (const label of ['giảm 88 triệu', 'tăng 3 triệu', 'tổng cộng 85 triệu']) expect(best).toContain(label);
     expect(logisticsLesson()).toMatchObject({
-      capacity: 30, waiting: 2, salmonYardDamage: 500e6, fruitTons: 14, salmonTons: 16,
+      capacity: 30, waiting: 2, butterYardDamage: 400e6, fruitTons: 14, butterTons: 16,
     });
   });
 
   it.each([
     [optimalAllocation, 72, 34.5, 106.5, 0, 40, 100, 'IMPROVED'],
     [ai, 160, 31.5, 191.5, 2, 40, 76, 'EQUIVALENT'],
-    [mixed, 696, 33, 729, 4, 37, 53, 'WORSE'],
+    [mixed, 596, 33, 629, 4, 37, 54, 'WORSE'],
   ] as const)('checks actual costs and score for %j', (allocation, damage, cost, total, spoiled, onTime, score, aiOutcome) => {
     const result = evaluate(allocation);
     expect(result.totalFinancialDamageVnd).toBe(damage * 1e6);
@@ -58,7 +58,7 @@ describe('Logistics operational performance', () => {
     expect(result.performance.actualOnTimePercent).toBeCloseTo(onTime / 42 * 100, 10);
     const independent = evaluate(allocation, {
       aiTriggered: false, estimatedDamageMillionVnd: damage, rapidClicksCount: 20,
-      contingencyPlanText: 'AI phạt SLA cá hồi trái cây kho lạnh '.repeat(5),
+      contingencyPlanText: 'AI phạt SLA bơ sữa trái cây kho lạnh '.repeat(5),
     });
     expect(independent.performance.score).toBe(score);
     expect(independent.performance.aiOutcome).toBe(aiOutcome);
@@ -82,7 +82,7 @@ describe('Logistics operational performance', () => {
         });
         const result = evaluate(x);
         expect(result.slaPenaltyVnd).toBe(late * 36e6);
-        expect(result.spoilageDamageVnd).toBe(spoiled * 250e6);
+        expect(result.spoilageDamageVnd).toBe(spoiled * 200e6);
         const p = result.performance;
         if (late > 5 || fresh > 16) {
           expect(p.score).toBeNull();
@@ -193,10 +193,40 @@ describe('Logistics operational performance', () => {
     expect(evaluate(ai, {estimatedDamageMillionVnd: 191.5}).estimateDifferenceVnd).toBe(31.5e6);
   });
 
-  it('uses actual evidence and catalogue for the 696M plan', () => {
+  it('uses actual evidence and catalogue for the 596M plan', () => {
     const profile = ScoringEngine.buildCompetencyProfile(evaluate(mixed));
-    expect(profile.average).toBe(53);
+    expect(profile.average).toBe(54);
     expect(profile.riasec).toEqual({});
     expect(ScoringEngine.rankPrograms(profile)).toHaveLength(5);
   });
+});
+
+it('checks all 18 storage decisions including the separate yard time limit', () => {
+  const intact = {
+    LOT_A: [true, true, true, true, true, false],
+    LOT_B: [true, true, true, true, false, false],
+    LOT_C: [false, false, false, false, true, false],
+  };
+  expect(scenario.lots[0].temperatureRanges).toEqual([[2, 4], [-25, -10]]);
+  expect(scenario.lots[0].totalValueVnd).toBe(3600e6);
+  for (const lot of scenario.lots) {
+    scenario.resources.forEach(({ id }, index) => {
+      const allocation = createEmptyLogisticsAllocation();
+      allocation[lot.id][id] = 1;
+      const result = evaluate(allocation);
+      const spoiled = !intact[lot.id][index];
+      expect(result.vehicleAudits[index].storageIssues).toHaveLength(Number(spoiled));
+      expect(result.spoilageDamageVnd).toBe(spoiled ? lot.valuePerTonVnd : 0);
+      expect(result.slaPenaltyVnd).toBe(lot.id === 'LOT_A' && id === 'COLD_STORAGE_HP' ? 36e6 : 0);
+    });
+  }
+});
+
+it('charges only spoilage for the two tons of butter left outside', () => {
+  const allocation = structuredClone(optimalAllocation);
+  Object.assign(allocation.LOT_A, { COLD_STORAGE_HP: 0, NEXT_DAY_PORT: 2 });
+  const result = evaluate(allocation);
+  expect(result.totalFinancialDamageVnd).toBe(400e6);
+  expect(result.transportAndStorageCostVnd).toBe(31.5e6);
+  expect(result.performance.totalCostVnd).toBe(431.5e6);
 });

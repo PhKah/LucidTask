@@ -109,13 +109,13 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
   );
   const tempViolationLabel = incompatible.length
     ? 'SAI NHIỆT ĐỘ: ' + incompatible.map(lot =>
-        `${lot.name} cần ${lot.tempRequirementLabel}, hàng sẽ hỏng!`
+        `${lot.name} cần ${lot.tempRequirementLabel}, phần này được tính hỏng!`
       ).join(' ')
     : null;
 
   const { stagingHours, lots } = LOGISTICS_COLDCHAIN_SCENARIO;
   const timeRisk = resource.category === 'NEXT_DAY_STAGING' && lots.some(lot =>
-    lot.shelfLifeHours < stagingHours && assignedLots.some(item => item.lotId === lot.id && item.tons > 0)
+    lot.shelfLifeHours !== undefined && lot.shelfLifeHours < stagingHours && assignedLots.some(item => item.lotId === lot.id && item.tons > 0)
   );
   const hasViolation = isOverloaded || Boolean(tempViolationLabel);
 
