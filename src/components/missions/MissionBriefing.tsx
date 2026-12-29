@@ -39,7 +39,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
               <span>{scenario.durationMinutes} PHÚT</span>
             </span>
             <span className="bg-night-navy text-white px-2.5 py-1">
-              GIỜ HIỆN TẠI: {scenario.currentClock}
+              GIỜ MÔ PHỎNG: {scenario.currentClock}
             </span>
           </div>
         </div>
@@ -62,6 +62,9 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
             <span>Tình Huống Sự Cố Khẩn Cấp</span>
           </div>
           <p className="text-sm text-neutral-900 leading-relaxed">{scenario.contextStory}</p>
+          <p className="text-sm">Gửi thủ công cần giải trình ít nhất 10 ký tự. Hết giờ, hệ thống tự nộp cả khi chưa viết xong. {isLogistics
+            ? 'Chỉ công nhận khi phân bổ đủ hàng và không quá tải.'
+            : 'Nếu đã chọn quyết định, bài vẫn được chấm dù chưa mở sơ đồ. Chưa quyết định thì chưa có điểm.'}</p>
           <p className="text-sm font-bold">Trợ lý AI mô phỏng chỉ đưa ra gợi ý có sẵn. Bạn tự kiểm tra và {isLogistics ? 'xếp từng lô hàng.' : 'đánh dấu lỗi rồi quyết định có mở bán hay không.'}</p>
         </div>
 

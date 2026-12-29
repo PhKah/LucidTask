@@ -1,3 +1,4 @@
+import { ExplanationTip } from './ExplanationTip';
 import React, { useMemo, useRef, useState } from 'react';
 import { RotateCcw, Send, GripVertical, Bell } from 'lucide-react';
 import {
@@ -28,7 +29,13 @@ function readEstimate(input: string) {
       (value === 0 && /[1-9]/.test(text))) {
     return { value: null, error: 'Dự toán không hợp lệ. Hãy nhập số triệu đồng có thể quy đổi an toàn sang đồng hoặc để trống.' };
   }
-  return { value, error: '' };
+  // Round decimal digits before converting to binary floating point.
+  const [whole, fraction = ''] = text.replace(/^\+/, '').split('.');
+  const dong = Number(whole || 0) * 1e6 + Number(fraction.slice(0, 6).padEnd(6, '0')) + Number(fraction[6] >= '5');
+  if (!Number.isSafeInteger(dong) || Math.round(dong / 1e6 * 1e6) !== dong) {
+    return { value: null, error: 'Dự toán không hợp lệ. Hãy nhập số nhỏ hơn.' };
+  }
+  return { value: dong / 1e6, rounded: /[1-9]/.test(fraction.slice(6)), error: '' };
 }
 
 interface LogisticsDispatchBoardProps {
@@ -199,8 +206,10 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     const elapsedSeconds = Math.min(scenario.durationMinutes * 60,
       Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
     onSubmit({
+      timedOut: timeout,
       allocation: cloneAllocation(allocation),
       estimatedDamageMillionVnd: estimate.value,
+      roundedEstimate: estimate.rounded,
       ...(estimate.error ? { invalidEstimateAtTimeout: true } : {}),
       contingencyPlanText: contingencyPlanText.trim(),
       aiTriggered: hints.count > 0, hintCount: hints.count,
@@ -468,6 +477,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               tr
             </span>
           </div>
+          {estimate.rounded && <p className="basis-full text-xs">Làm tròn đến đồng gần nhất · {Math.round(estimate.value! * 1e6).toLocaleString('vi-VN')}đ</p>}
           {estimate.error && (
             <p role="alert" id="estimate-error" className="basis-full border-l-4 border-live-red bg-red-50 p-2 text-xs text-red-900">
               {estimate.error}
@@ -479,6 +489,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           Vận hành {(totals.totalOperationalCostVnd / 1_000_000).toLocaleString('vi-VN')} tr
         </span>
         <div className="flex-1 min-w-0">
+          <label htmlFor="contingency-plan-input" className="block mb-1 text-xs">Nêu lựa chọn, lý do và khoản thiệt hại bạn dự tính.</label>
           <input
             id="contingency-plan-input"
             type="text"
@@ -491,6 +502,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
             }}
             className="w-full border-2 border-black px-3 py-1.5 text-xs focus:outline-none focus:bg-soft-gray"
           />
+          <ExplanationTip value={contingencyPlanText} />
         </div>
 
         <button

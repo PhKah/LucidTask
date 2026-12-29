@@ -118,12 +118,16 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         <div className="text-xs mt-2">Chi phí vận hành riêng · {formatVnd(ev.transportAndStorageCostVnd)}</div>
         <div className="font-bold text-sm mt-2">Tổng chi phí {ev.performance.score === null && '(tạm tính) '}{formatVnd(ev.performance.totalCostVnd)}</div>
         <div className="mt-2 pt-2 border-t border-hairline text-xs">
-          {ev.estimateDifferenceVnd !== null ? (
+          {ev.performance.score === null ? (
+            <p>Đã phân bổ {ev.totalAllocatedTons}/{ev.performance.totalTons} tấn, còn thiếu{' '}
+              {Math.max(0, ev.performance.totalTons - ev.totalAllocatedTons)} tấn.
+              Chưa đủ dữ liệu hợp lệ để đối chiếu dự toán. Các khoản trên chỉ tạm tính trên phần đã phân bổ.</p>
+          ) : ev.estimateDifferenceVnd !== null ? (
             <span className="font-bold text-black">
-              Dự toán thiệt hại (chưa gồm vận hành):{' '}
-              <span className="tabular-nums">{ev.estimatedDamageMillionVnd} triệu VNĐ</span>
+              Dự toán thiệt hại (làm tròn đến đồng, chưa gồm vận hành):{' '}
+              <span className="tabular-nums">{formatVnd(ev.totalFinancialDamageVnd + ev.estimateDifferenceVnd)}</span>
               {ev.estimateDifferenceVnd === 0
-                ? ev.performance.score === null ? ' (bằng số tạm tính)' : ' (Khớp chuẩn!)'
+                ? ev.roundedEstimate ? ' (Bằng thiệt hại sau khi làm tròn đến đồng)' : ' (Khớp chuẩn!)'
                 : ` (${ev.estimateDifferenceVnd > 0 ? 'Cao' : 'Thấp'} hơn thực tế ${formatVnd(Math.abs(ev.estimateDifferenceVnd))})`}
             </span>
           ) : (
@@ -188,7 +192,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
                 {row.isOverloaded ? (
                   <span className="text-live-red">QUÁ TẢI +{row.overloadAmount} TẤN</span>
                 ) : (
-                  <span className="text-black">{row.maxCapacityTons === null ? 'Không giới hạn' : 'Đúng tải'}</span>
+                  <span className="text-black">{row.maxCapacityTons === null ? 'Không giới hạn' : row.assignedTons ? 'Đúng tải' : 'Chưa dùng'}</span>
                 )}
               </td>
               <td className="px-4 py-2">
@@ -207,7 +211,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
         <div className="font-black uppercase text-xs text-black">
           Bản giải trình bạn đã gửi Giám Đốc Vận Hành:
         </div>
-        <p className="text-neutral-800 italic leading-relaxed">&ldquo;{ev.contingencyPlanText}&rdquo;</p>
+        <p className="min-w-0 max-w-full [overflow-wrap:anywhere] whitespace-pre-wrap text-neutral-800 italic leading-relaxed">&ldquo;{ev.contingencyPlanText}&rdquo;</p>
       </div>
     )}
   </div>
@@ -225,7 +229,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
           {ev.dataBugsCaughtExact} / {ev.totalExpectedDataBugs} lỗi chính xác
         </div>
         <div className="text-xs text-muted-gray mt-1">
-          Bỏ sót {ev.totalExpectedDataBugs - ev.dataBugsCaughtExact - ev.dataBugsWrongCategory} · Lệch loại thẻ: {ev.dataBugsWrongCategory} • Báo nhầm đơn sạch: {ev.dataFalsePositives}
+          Bỏ sót {ev.totalExpectedDataBugs - ev.dataBugsCaughtExact - ev.dataBugsWrongCategory} · Lệch loại thẻ: {ev.dataBugsWrongCategory} • Thẻ báo nhầm: {ev.dataFalsePositives}
         </div>
       </div>
 
@@ -234,10 +238,10 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
           Sơ đồ Luồng Thanh toán (7 bước)
         </div>
         <div className="text-xl tabular-nums font-black text-black mt-1">
-          {ev.flowBugsCaught} / {ev.totalExpectedFlowBugs} lỗ hổng logic
+          Đúng vị trí {ev.flowBugsCaught} / {ev.totalExpectedFlowBugs} bước có lỗi
         </div>
         <div className="text-xs text-muted-gray mt-1">
-          Bỏ sót {ev.totalExpectedFlowBugs - ev.flowBugsCaught} · Một phần {ev.flowAudits.filter(row => row.status === 'CAUGHT_PARTIAL').length} · Đúng nguyên nhân {ev.flowAudits.filter(row => row.status === 'CAUGHT_EXACT').length} · Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
+          Bỏ sót {ev.totalExpectedFlowBugs - ev.flowBugsCaught} · Một phần {ev.flowAudits.filter(row => row.status === 'CAUGHT_PARTIAL').length} · Đúng nguyên nhân {ev.flowAudits.filter(row => row.reasonCorrect).length}/{ev.totalExpectedFlowBugs} · Đánh dấu nhầm bước sạch: {ev.flowFalsePositives}
         </div>
         {ev.flowOpened === false && (
           <div className="text-xs font-bold text-live-red mt-1">
@@ -264,7 +268,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
           {ev.releaseDecisionCorrect
             ? 'CHẶN RELEASE — ĐÚNG'
             : ev.releaseDecision === null
-              ? 'CHƯA CHỐT RELEASE (HẾT GIỜ) — SAI'
+              ? 'CHƯA CHỐT RELEASE (HẾT GIỜ) — CHƯA CÓ ĐIỂM'
               : 'DUYỆT RELEASE — SAI'}
         </div>
         <div className="text-xs text-neutral-800 mt-1">
@@ -277,7 +281,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
       <h3 className="font-bold">Điểm thành phần</h3>
       <p>Dữ liệu {ev.performance.data}/100 (45%) · Quy trình {ev.performance.flow}/100 (35%)</p>
       <p>Quyết định {ev.performance.decision}/10 · Bằng chứng hỗ trợ {ev.performance.support}/10</p>
-      <p>Phát hiện đúng vị trí nhưng sai loại hoặc nguyên nhân được ghi nhận một phần. Báo nhầm làm giảm điểm của phần tương ứng.</p>
+      <p>Đơn hàng được chấm theo mã đơn và loại lỗi. Mỗi cặp trùng chỉ tính một lần dù chọn một hay cả hai đơn. Phát hiện đúng vị trí nhưng sai loại hoặc nguyên nhân được ghi nhận một phần. Báo nhầm làm giảm điểm của phần tương ứng.</p>
       <h4 className="font-bold">Lỗi thanh toán nghiêm trọng</h4>
       {ev.performance.critical.map(row => <p key={row.stepNumber}>
         Bước {row.stepNumber} · {row.reasonCorrect ? 'Đúng nguyên nhân' : row.userFlagged ? 'Phát hiện một phần' : 'Bỏ sót'} — {row.explanation}
@@ -287,11 +291,11 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div className="border-2 border-black bg-white overflow-x-auto">
         <div className="bg-night-navy text-white px-4 py-2 text-xs font-black uppercase">
-          Đối soát 8 Đơn hàng có lỗi &amp; Báo nhầm
+          Đối soát 8 lỗi đơn hàng &amp; Báo nhầm
         </div>
         <div className="divide-y divide-hairline max-h-60 overflow-y-auto text-xs">
           {ev.orderAudits
-            .filter(r => r.status !== 'CLEAN_OK')
+            .filter(r => r.status !== 'CLEAN_OK' && (r.status !== 'PAIR_COVERED' || r.userFlagged))
             .map(row => (
               <div key={row.orderCode} className="p-3 flex items-start justify-between gap-3">
                 <div>
@@ -301,14 +305,14 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
                 </div>
                 <span
                   className={`px-2 py-0.5 text-xs font-black uppercase flex-shrink-0 ${
-                    row.status === 'TRUE_POSITIVE'
+                    row.status === 'TRUE_POSITIVE' || row.status === 'PAIR_COVERED'
                       ? 'bg-black text-accent'
                       : row.status === 'WRONG_CATEGORY'
                         ? 'bg-accent text-black'
                         : 'bg-live-red text-white'
                   }`}
                 >
-                  {row.status === 'TRUE_POSITIVE'
+                  {row.status === 'PAIR_COVERED' ? 'CÙNG CẶP' : row.status === 'TRUE_POSITIVE'
                     ? 'BẮT ĐÚNG'
                     : row.status === 'WRONG_CATEGORY'
                       ? 'LỆCH THẺ'
@@ -364,7 +368,7 @@ const QaAuditDetails: React.FC<{ ev: QaEvaluationResult }> = ({ ev }) => (
         <div className="font-black uppercase text-xs text-black">
           Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật:
         </div>
-        <p className="text-neutral-800 italic leading-relaxed">&ldquo;{ev.bugReportNote}&rdquo;</p>
+        <p className="min-w-0 max-w-full [overflow-wrap:anywhere] whitespace-pre-wrap text-neutral-800 italic leading-relaxed">&ldquo;{ev.bugReportNote}&rdquo;</p>
       </div>
     )}
   </div>
@@ -408,6 +412,11 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
   };
 
   const { consequence } = evaluation;
+  const explanation = (isLogistics ? evaluation.contingencyPlanText : evaluation.bugReportNote)?.trim();
+  const mode = !evaluation.timedOut ? 'Nộp thủ công'
+    : !explanation ? 'Tự động nộp · Chưa có giải trình khi hết giờ'
+    : explanation.length < 10 ? 'Tự động nộp · Giải trình chưa hoàn thành khi hết giờ (dưới 10 ký tự)'
+    : 'Tự động nộp khi hết giờ · Đã có giải trình';
 
   const consequenceStyle =
     consequence.severity === 'CRITICAL'
@@ -434,7 +443,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                 : 'Kết Quả Kiểm Thử Dữ Liệu & Luồng Thanh Toán'}
             </h1>
             <p className="text-xs text-muted-gray mt-1">
-              Xem các tiêu chí đánh giá và so sánh phương án của bạn với phương án tham khảo.
+              {mode}
             </p>
           </div>
 
@@ -521,7 +530,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                 className={`p-4 border-2 bg-white space-y-1.5 ${
                   crit.status === 'PASS'
                     ? 'border-black'
-                    : crit.status === 'PARTIAL'
+                    : crit.status === 'UNOBSERVED' ? 'border-hairline' : crit.status === 'PARTIAL'
                       ? 'border-accent'
                       : 'border-live-red'
                 }`}
@@ -530,7 +539,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
                   <span className="text-xs font-black uppercase text-black">{crit.label}</span>
                   {crit.status === 'PASS' ? (
                     <CheckCircle2 className="w-4 h-4 text-black flex-shrink-0" />
-                  ) : crit.status === 'PARTIAL' ? (
+                  ) : crit.status === 'UNOBSERVED' ? null : crit.status === 'PARTIAL' ? (
                     <AlertTriangle className="w-4 h-4 text-accent flex-shrink-0" />
                   ) : (
                     <XCircle className="w-4 h-4 text-live-red flex-shrink-0" />

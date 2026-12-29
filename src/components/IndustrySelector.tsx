@@ -155,7 +155,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
               Ngành Bạn Quan Tâm Chưa Có Ở Trên? Bấm Bình Chọn Mở Sớm:
             </h2>
             <p className="text-xs text-muted-gray">
-              Mỗi lượt bấm giúp nhóm ưu tiên xây dựng đúng ngành học sinh cần nhất ở đợt tiếp theo.
+              Chỉ đếm lượt bấm trong trình duyệt trên thiết bị này. Một người có thể bấm nhiều lần.
             </p>
           </div>
 
@@ -165,7 +165,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             className="inline-flex items-center gap-1.5 text-xs tabular-nums font-bold text-muted-gray hover:text-black border border-hairline hover:border-black px-2.5 py-1 bg-white"
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>Thống kê bình chọn ({totalFakeDoorClicks})</span>
+            <span>Thống kê bình chọn trên thiết bị này ({totalFakeDoorClicks})</span>
           </button>
         </div>
 
@@ -214,7 +214,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
               <span className="text-xs font-black uppercase text-black">
-                Số lượt bình chọn theo ngành
+                Lượt bấm trên thiết bị này
               </span>
               <button
                 type="button"
@@ -255,7 +255,7 @@ export const IndustrySelector: React.FC<IndustrySelectorProps> = ({
             <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-black">
               <div>
                 <span className="text-xs font-black uppercase bg-accent text-black px-2 py-0.5 border border-black">
-                  ĐÃ GHI NHẬN LƯỢT BÌNH CHỌN
+                  ĐÃ GHI NHẬN LƯỢT BẤM TRÊN THIẾT BỊ NÀY
                 </span>
                 <h3 className="text-lg font-black uppercase text-black mt-2">
                   {activeFakeDoor.name}

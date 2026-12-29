@@ -1,13 +1,14 @@
 import { IndustryRegistry } from '../registry';
 import { questions, ScoringEngine } from '../engine/ScoringEngine';
-import { evaluateLogisticsMission, evaluateQaDataMission } from '../engine/MissionEvaluators';
+import { QA_DUPLICATE_PAIRS } from '../registry/qa_data_cleaning/scenario';
+import { detectionScore, evaluateLogisticsMission, evaluateQaDataMission, qaTotal } from '../engine/MissionEvaluators';
 import type { LogisticsSubmission, MissionId, QaSubmission } from '../types/mission';
 import type { Answers, CompetencyProfile, ProgramMatchResult } from '../types/state';
 
 export const sessionKey = 'lucidtask.careerSession.v1';
 
 export function makeRecord(sub: LogisticsSubmission | QaSubmission, score: number, answers: Answers = {}) {
-  const common = { score, answers, aiTriggered: sub.aiTriggered, hintCount: sub.hintCount };
+  const common = { scoringVersion: 2, score, answers, aiTriggered: sub.aiTriggered, hintCount: sub.hintCount };
   if ('allocation' in sub) return {
     ...common, missionId: 'IND_LOG_COLDCHAIN' as const, allocation: sub.allocation,
     estimatedDamageMillionVnd: sub.estimatedDamageMillionVnd,
@@ -77,8 +78,39 @@ function replay(id: MissionId, row: unknown) {
       flaggedOrders: flaggedOrders as QaSubmission['flaggedOrders'] };
   }
   const evaluation = 'allocation' in sub ? evaluateLogisticsMission(sub) : evaluateQaDataMission(sub);
-  if (evaluation.performance.score !== row.score) return;
-  return { evaluation, record: makeRecord(sub, row.score, answers) };
+  const score = evaluation.performance.score;
+  if (score === null) return;
+  if (score !== row.score) {
+    // Only unversioned records from before group I can use the previous calculation.
+    if (row.scoringVersion !== undefined) return;
+    if (evaluation.missionId === 'IND_LOG_COLDCHAIN') {
+      const p = evaluation.performance;
+      const old = Math.round(0.50 * p.financial! + 0.35 * p.preservation! + 0.15 * p.delivery!);
+      if (score !== old + 1 || row.score !== old) return;
+    } else {
+      if (!('flaggedOrders' in sub)) return;
+      // Previously the first member was treated as a clean order unless
+      // its duplicate tag was accepted on behalf of the second member.
+      const orders = IndustryRegistry.getQaScenario().orders;
+      const flags = sub.flaggedOrders;
+      let exact = 0, partial = 0, falseAlarms = 0;
+      for (const order of orders) {
+        const pair = QA_DUPLICATE_PAIRS.find(ids => ids.includes(order.id));
+        const transferred = pair && flags[pair[0]] === 'DUPLICATE_RECORD' &&
+          (!flags[pair[1]] || flags[pair[1]] === 'DUPLICATE_RECORD');
+        const tag = transferred ? (order.id === pair[1] ? 'DUPLICATE_RECORD' : null) : flags[order.id];
+        if (!tag) continue;
+        if (tag === order.expectedDefect) exact++;
+        else if (order.expectedDefect) partial++;
+        else falseAlarms++;
+      }
+      const bugs = evaluation.totalExpectedDataBugs;
+      const data = detectionScore(exact, partial, falseAlarms, bugs, orders.length - bugs);
+      const p = evaluation.performance;
+      if (qaTotal(data, p.flow, !!p.decision, !!p.support).score !== row.score) return;
+    }
+  }
+  return { evaluation, record: makeRecord(sub, score, answers) };
 }
 
 export function loadSession(): CareerSession {

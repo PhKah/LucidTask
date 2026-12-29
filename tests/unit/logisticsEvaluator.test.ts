@@ -260,7 +260,10 @@ describe('Butter loss, storage and delivery', () => {
 
   it('measures actual estimate error without guessing reasoning quality', () => {
     for (const estimate of [433,439,441,430,72]) {
-      const result = submit(butterAllocation(2, 1), estimate);
+      const allocation = createOptimalAllocation();
+      allocation.LOT_A = butterAllocation(2, 1).LOT_A;
+      const result = submit(allocation, estimate);
+      expect(result.performance.score).not.toBeNull();
       expect(result).not.toHaveProperty('planReasoningScore');
       expect(result.estimateDifferenceVnd).toBe((estimate - 436) * 1_000_000);
     }

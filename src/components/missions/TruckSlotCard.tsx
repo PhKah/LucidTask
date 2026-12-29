@@ -202,6 +202,9 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
             </div>
             <div className="text-xs tabular-nums text-muted-gray">
               {resource.departureTime} • {resource.tempRangeLabel}
+              {resource.category !== 'NEXT_DAY_STAGING' && (
+                <span className="block font-bold text-black">Đang vận hành {resource.category === 'COLD_STORAGE' ? '−18°C' : '+4°C'}</span>
+              )}
               {resource.fixedCostVnd > 0 && ` • ${(resource.fixedCostVnd / 1_000_000).toLocaleString('vi-VN')} tr/xe`}
               {resource.costPerTonVnd > 0 && ` • ${(resource.costPerTonVnd / 1_000_000).toLocaleString('vi-VN')} tr/tấn`}
             </div>

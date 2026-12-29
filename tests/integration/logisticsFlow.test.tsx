@@ -211,7 +211,8 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   expect(report).toHaveTextContent('252 triệu đồng');
   expect(report).toHaveTextContent('932 triệu đồng');
   expect(screen.getByText('932.000.000đ')).toBeInTheDocument();
-  expect(screen.getByText(/Thấp hơn thực tế 2.000.000đ/)).toBeInTheDocument();
+  expect(screen.queryByText(/hơn thực tế|Khớp chuẩn/i)).toBeNull();
+  expect(screen.getByText(/Chưa đủ dữ liệu hợp lệ để đối chiếu dự toán/)).toHaveTextContent('42/42 tấn');
   expect(screen.getByRole('row', { name: /Xe tải lạnh 20ft/ })).toHaveTextContent(/Đúng tải.*Thủy sản đông sâu hỏng/);
   expect(screen.getByRole('row', { name: /Kho lạnh Hải Phòng/ })).toHaveTextContent(/16 tấn.*QUÁ TẢI/);
   expect(screen.queryByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).not.toBeInTheDocument();

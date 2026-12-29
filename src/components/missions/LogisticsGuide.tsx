@@ -13,7 +13,7 @@ const steps = [
   ['amount', 'Chọn khối lượng', 'Chọn số tấn cho mỗi lần xếp. “Hết” xếp toàn bộ phần còn lại của lô đã chọn.'],
   ['slot', 'Phân bổ hàng', 'Chạm vào xe, kho hoặc bãi chờ để xếp hàng. Bạn cũng có thể kéo thả thẻ lô. Hãy kiểm tra tải trọng và cảnh báo.'],
   ['adjust', 'Điều chỉnh phương án', 'Sau khi xếp, dùng nút − cạnh mã lô để bớt 1t hoặc × để dỡ hết lô khỏi vị trí đó.'],
-  ['submit', 'Chốt lệnh', 'Xếp đủ từng lô và nhập giải trình ít nhất 10 ký tự. Dự toán không bắt buộc. Kiểm tra cảnh báo trước khi chốt lệnh.'],
+  ['submit', 'Chốt lệnh', 'Xếp đủ, đúng tải. Gửi thủ công cần giải trình ít nhất 10 ký tự. Dự toán tùy chọn. Hết giờ tự nộp và chấm phân bổ hợp lệ dù chưa viết xong.'],
 ];
 
 export function LogisticsGuide({ first, onClose }: { first: boolean; onClose: () => void }) {

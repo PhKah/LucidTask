@@ -19,7 +19,7 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
     expect(screen.queryByText(/Thống Kê Thẻ Lỗi Đã Gắn/i)).not.toBeInTheDocument();
 
     // Secondary rules accessible via RulebookPopover
-    fireEvent.click(screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i }));
     expect(screen.getByText(/Quy chuẩn kiểm tra dữ liệu & luồng/i)).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
 
@@ -69,9 +69,9 @@ describe('E2E Integration: QA & Data Cleaning v2.1 Flow (Click-to-Flag Cells + V
 
     // 6. Verify Debrief shows Real-World Consequence, 2/2 Logic Bugs, BLOCK correct & 8h reflection
     expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
-      /Đã chặn mở bán kịp lúc 20:00/i
+      /Đã chặn mở bán trước mốc 20:00/i
     );
-    expect(screen.getByText(/2 \/ 2 lỗ hổng logic/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đúng vị trí 2 \/ 2 bước có lỗi/i)).toBeInTheDocument();
     expect(screen.getByText(/CHẶN RELEASE — ĐÚNG/i)).toBeInTheDocument();
     expect(screen.getByText(/Bản báo cáo lỗi bạn đã gửi Đội Kỹ Thuật/i)).toBeInTheDocument();
 

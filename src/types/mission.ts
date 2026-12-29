@@ -9,7 +9,7 @@ export type MissionId = 'IND_LOG_COLDCHAIN' | 'IND_QA_DATA';
 export interface MissionCriterionAudit {
   id: string;
   label: string;
-  status: 'PASS' | 'PARTIAL' | 'FAIL';
+  status: 'PASS' | 'PARTIAL' | 'FAIL' | 'UNOBSERVED';
   summary: string;
   detail: string;
 }
@@ -80,8 +80,10 @@ export interface LogisticsScenario {
 }
 
 export interface LogisticsSubmission {
+  timedOut?: boolean;
   allocation: LogisticsAllocationMatrix;
   invalidEstimateAtTimeout?: boolean;
+  roundedEstimate?: boolean;
   estimatedDamageMillionVnd: number | null;
   contingencyPlanText: string;
   hintCount?: number;
@@ -111,6 +113,7 @@ export interface RealWorldConsequence {
 }
 
 export interface LogisticsEvaluationResult {
+  timedOut?: boolean;
   missionId: 'IND_LOG_COLDCHAIN';
   totalAllocatedTons: number;
   performance: {
@@ -142,6 +145,7 @@ export interface LogisticsEvaluationResult {
     spoiledTons: number;
     lateTons: number;
     spoilageVnd: number;
+    storageCauses: string[];
     penaltyVnd: number;
   }[];
   estimateDifferenceVnd: number | null;
@@ -159,6 +163,7 @@ export interface LogisticsEvaluationResult {
   lotCBufferedProperly: boolean;
   lotBSavedFully: boolean;
   invalidEstimateAtTimeout?: boolean;
+  roundedEstimate?: boolean;
   estimatedDamageMillionVnd?: number | null;
   contingencyPlanText?: string;
   hintCount?: number;
@@ -242,6 +247,7 @@ export interface QaDataScenario {
 export type ReleaseDecision = 'BLOCK_RELEASE' | 'APPROVE_RELEASE';
 
 export interface QaSubmission {
+  timedOut?: boolean;
   flowOpened?: boolean;
   flaggedOrders: Record<string, DefectCategory>;
   flaggedNodes: Record<string, string>; // nodeId -> selected bugOptionId
@@ -258,7 +264,7 @@ export interface OrderAuditRow {
   orderCode: string;
   expectedDefect: DefectCategory | null;
   userFlagged: DefectCategory | null;
-  status: 'TRUE_POSITIVE' | 'WRONG_CATEGORY' | 'MISSED_BUG' | 'FALSE_POSITIVE' | 'CLEAN_OK';
+  status: 'PAIR_COVERED' | 'TRUE_POSITIVE' | 'WRONG_CATEGORY' | 'MISSED_BUG' | 'FALSE_POSITIVE' | 'CLEAN_OK';
   explanation: string;
 }
 
@@ -273,6 +279,7 @@ export interface FlowNodeAuditRow {
 }
 
 export interface QaEvaluationResult {
+  timedOut?: boolean;
   flowOpened?: boolean;
   missionId: 'IND_QA_DATA';
   orderAudits: OrderAuditRow[];

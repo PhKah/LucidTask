@@ -22,7 +22,7 @@ interface RulebookPopoverProps {
  */
 export const RulebookPopover: React.FC<RulebookPopoverProps> = ({
   centered = false,
-  buttonLabel = 'Sổ tay 3 quy tắc',
+  buttonLabel = 'Sổ tay nghiệp vụ',
   title,
   contextSummary,
   rules,

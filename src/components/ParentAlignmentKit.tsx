@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CompetencyProfile, ProgramMatchResult } from '../types/state';
 import { IndustryRegistry } from '../registry';
-import { activities, levels, interestLabels } from '../engine/ScoringEngine';
+import { activities, levels, interestLabels, questions, skillLabel } from '../engine/ScoringEngine';
 import CompetencyRadar from './CompetencyRadar';
 
 interface Props {
@@ -16,13 +16,19 @@ export default function ParentAlignmentKit({profile, matchedPrograms, selectedPr
   const [copyMessage, setCopyMessage] = useState('');
   const selected = matchedPrograms.find(item => item.program.id === selectedProgramId);
   const steps = profile.experiences.map(row => {
-    const liked = row.observations.filter(item => row.answers[item.activity] === 'EXCITED');
-    const target = liked.find(item => item.level !== 'strong') ?? liked[0];
-    if (target) return (target.level === 'strong' ? 'Cùng con thử một tình huống mới. ' : 'Cùng con luyện từng bước, chưa cần tính giờ. ') + activities[target.activity].next;
-    if (!Object.keys(row.answers).length) return 'Con chưa chia sẻ sở thích. Hãy hỏi con muốn thử lại bước nào và vì sao.';
-    const other = row.observations.find(item => row.answers[item.activity] === 'UNSURE');
-    return other ? 'Nếu con muốn, gia đình có thể cùng thử. ' + activities[other.activity].next
-      : 'Hãy tôn trọng những việc con không thích và để con chọn hoạt động khác, dù kết quả ra sao.';
+    const keys = questions[row.id];
+    const liked = keys.filter(key => row.answers[key] === 'EXCITED');
+    const level = (key: typeof keys[number]) => row.observations.find(o => o.activity === key)?.level ?? 'unknown';
+    const target = liked.find(key => level(key) === 'unknown') ?? liked.find(key => level(key) !== 'strong') ?? liked[0];
+    if (target) {
+      if (level(target) === 'unknown') return `Con thích “${activities[target].label}” nhưng chưa đủ dữ liệu thực hành. Gia đình có thể cùng con thử lại hoạt động này.`;
+      return (level(target) === 'strong' ? 'Cùng con thử một tình huống mới. ' : 'Cùng con luyện từng bước, chưa cần tính giờ. ') + activities[target].next;
+    }
+    const other = keys.find(key => row.answers[key] === 'UNSURE');
+    if (other) return 'Nếu con muốn, gia đình có thể cùng thử. ' + activities[other].next;
+    return keys.some(key => row.answers[key] === 'NOT_NOW')
+      ? 'Hãy tôn trọng những việc con không thích và để con chọn hoạt động khác, dù kết quả ra sao.'
+      : 'Con chưa chia sẻ sở thích. Hãy hỏi con muốn thử lại bước nào và vì sao.';
   });
   const copySummary = async () => {
     if (!selected) return;
@@ -33,7 +39,8 @@ export default function ParentAlignmentKit({profile, matchedPrograms, selectedPr
         IndustryRegistry.getIndustry(row.id).name + ' · ' + row.score + '/100',
         ...row.observations.map(item => {
           const answer = row.answers[item.activity];
-          return [activities[item.activity].label, levels[item.level], item.fact,
+          return [skillLabel(item.activity), levels[item.level], item.fact,
+            activities[item.activity].skill ? 'Sở thích về “' + activities[item.activity].label + '”' : 'Sở thích',
             answer ? interestLabels[answer] : 'Chưa phản hồi'].join(' · ');
         }),
         ...row.evidence, row.advice,

@@ -1,3 +1,4 @@
+import { ExplanationTip } from './ExplanationTip';
 import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -31,39 +32,31 @@ interface QaDataWorkbenchProps {
   onSubmit: (submission: QaSubmission) => void;
 }
 
-type InspectableCellField =
-  | 'orderCode'
-  | 'orderDate'
-  | 'customerName'
-  | 'phone'
-  | 'unitPriceVnd'
-  | 'totalPriceVnd'
-  | 'address';
+type InspectableCellField = keyof typeof CELL_FIELD_LABEL;
 
 const formatPrice = (val: number): string =>
   `${new Intl.NumberFormat('vi-VN').format(val)}đ`;
 
-const CELL_SUGGESTED_DEFECT: Partial<Record<InspectableCellField, DefectCategory>> = {
-  orderDate: 'INVALID_DATE',
-  customerName: 'DUPLICATE_RECORD',
-  phone: 'MISSING_OR_CORRUPT_FIELD',
-  unitPriceVnd: 'NEGATIVE_OR_MATH_ERROR',
-  totalPriceVnd: 'NEGATIVE_OR_MATH_ERROR',
-  address: 'MISSING_OR_CORRUPT_FIELD',
-};
-
-const CELL_FIELD_LABEL: Record<InspectableCellField, string> = {
+const CELL_FIELD_LABEL = {
   orderCode: 'Mã đơn',
   orderDate: 'Ngày đặt',
   customerName: 'Khách hàng',
   phone: 'Số điện thoại',
+  productName: 'Sản phẩm',
+  quantity: 'Số lượng',
   unitPriceVnd: 'Đơn giá',
   totalPriceVnd: 'Thành tiền',
   address: 'Địa chỉ',
+  flag: 'Cờ QA',
 };
+const fields = Object.keys(CELL_FIELD_LABEL) as InspectableCellField[];
 
-/** 3 concise plain-Vietnamese rules hidden behind RulebookPopover — zero leaked answers */
 const QA_RULEBOOK: RulebookItem[] = [
+  {
+    code: 'THANH TOÁN',
+    title: 'Kiểm tra số tiền và điều kiện giao dịch',
+    detail: 'Kiểm tra tổng tiền sau giảm và khả năng giao hàng trước khi xác nhận. Tránh thu tiền nếu giao dịch không thể hoàn tất. Nếu đã thu mà giao dịch thất bại, cần có cách hoàn tiền.',
+  },
   {
     code: 'NGÀY & TRÙNG ĐƠN',
     title: 'Ngày phải có thật trên lịch (DD/MM/YYYY) & không trùng đơn trong 2 phút',
@@ -80,10 +73,10 @@ const QA_RULEBOOK: RulebookItem[] = [
 const guideSteps = [
   ['qa-book', 'Đọc quy tắc', 'Mở Sổ tay để biết cách kiểm tra đơn hàng và thanh toán. Bạn có thể xem lại bất cứ lúc nào.'],
   ['qa-orders', 'Kiểm tra đơn hàng', 'Đối chiếu ngày đặt, thông tin liên hệ, số lượng và thành tiền với sổ tay. Vuốt ngang để xem thêm cột.'],
-  ['qa-orders', 'Gắn và gỡ thẻ lỗi', 'Chạm vào ô nghi ngờ rồi chọn loại lỗi. Chạm lại để đổi hoặc gỡ thẻ.'],
+  ['qa-orders', 'Gắn và gỡ thẻ lỗi', 'Chọn đơn hàng nghi có vấn đề rồi chọn loại lỗi. Chạm ô bất kỳ trên dòng để gắn, đổi hoặc gỡ thẻ. Bài chấm theo đơn và loại lỗi.'],
   ['qa-flow', 'Kiểm tra thanh toán', 'Đọc từng bước, chọn bước bất hợp lý rồi chọn nguyên nhân. Khi làm bài, hãy tự mở cả hai bảng trước khi gửi.'],
   ['qa-decision', 'Đưa ra quyết định', 'Dựa vào kết quả kiểm tra, hãy chọn cho mở bán hay tạm hoãn. Nếu tham khảo AI, hãy tự kiểm chứng gợi ý.'],
-  ['qa-report', 'Gửi báo cáo', 'Mở cả hai bảng, chọn quyết định và giải thích lý do bằng ít nhất 10 ký tự trước khi hết giờ. Bạn vẫn có thể gửi nếu không tìm thấy lỗi.'],
+  ['qa-report', 'Gửi báo cáo', 'Gửi thủ công cần mở cả hai bảng, chọn quyết định và giải trình ít nhất 10 ký tự. Hết giờ tự nộp. Có quyết định thì vẫn được chấm dù chưa mở sơ đồ hay viết xong. Có thể gửi khi không thấy lỗi.'],
 ];
 
 export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSubmit, onGuideSeen }) => {
@@ -95,7 +88,6 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const picker = useRef<HTMLDivElement>(null);
   const contact = scenario.rules.find(rule => rule.id === 'MISSING_OR_CORRUPT_FIELD')!;
   const [flaggedOrders, setFlaggedOrders] = useState<Record<string, DefectCategory>>({});
-  const [flaggedCells, setFlaggedCells] = useState<Record<string, InspectableCellField>>({});
   const [flaggedNodes, setFlaggedNodes] = useState<Record<string, string>>({});
 
   // Active selection states (highlight #fa9000)
@@ -178,6 +170,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
         from_tab: activeTab,
         to_tab: target,
       });
+      setSelectedCell(null);
       setActiveTab(target);
     }
   };
@@ -190,8 +183,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
   const handleTagOrder = (
     orderId: string,
-    category: DefectCategory | null,
-    field?: InspectableCellField
+    category: DefectCategory | null
   ) => {
     recordClickRate('qa_data_grid', orderId);
     setFlaggedOrders(prev => {
@@ -204,21 +196,11 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
       return next;
     });
 
-    setFlaggedCells(prev => {
-      const next = { ...prev };
-      if (category === null) {
-        delete next[orderId];
-      } else if (field) {
-        next[orderId] = field;
-      }
-      return next;
-    });
-
     if (category !== null) {
       triggerOrderShake(orderId);
     }
 
-    setSelectedCell(null);
+    closePicker();
 
     telemetryBus.publish('data_cell_flagged', {
       order_id: orderId,
@@ -250,7 +232,6 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
 
   const handleClearFlags = () => {
     setFlaggedOrders({});
-    setFlaggedCells({});
     setFlaggedNodes({});
     setSelectedCell(null);
     setExpandedNodeId(null);
@@ -264,6 +245,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     setGuideStep(null);
     const elapsedSeconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
     onSubmit({
+      timedOut: timeout,
       flaggedOrders: { ...flaggedOrders },
       flaggedNodes: { ...flaggedNodes },
       releaseDecision,
@@ -283,15 +265,33 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
   const timeoutSubmit = React.useCallback(() => latest.current(true), []);
   const selectedOrder = scenario.orders.find(o => o.id === selectedCell?.orderId);
   const selectedFlag = selectedOrder && flaggedOrders[selectedOrder.id];
-  const suggestedCategory = selectedCell && CELL_SUGGESTED_DEFECT[selectedCell.field];
+  const [cursor, setCursor] = useState(0);
+  const origin = useRef<HTMLButtonElement | null>(null);
+  const closePicker = () => {
+    setSelectedCell(null);
+    origin.current?.focus();
+  };
+  const moveCell = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const column = index % fields.length;
+    const next = event.key === 'ArrowUp' ? index - fields.length
+      : event.key === 'ArrowDown' ? index + fields.length
+      : event.key === 'ArrowLeft' && column > 0 ? index - 1
+      : event.key === 'ArrowRight' && column < fields.length - 1 ? index + 1 : null;
+    if (next === null) return;
+    event.preventDefault();
+    const button = event.currentTarget.closest('table')?.querySelector<HTMLButtonElement>(`[data-cell="${next}"]`);
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+  };
   React.useLayoutEffect(() => {
+    picker.current?.querySelector('button')?.focus({ preventScroll: true });
     picker.current?.scrollIntoView?.({block:'nearest'});
   }, [selectedCell]);
   const showEscalationNudge = flaggedOrderCount >= 3 && !hints.count;
 
   const getCellClass = (orderId: string, field: InspectableCellField, alignRight = false) => {
     const isSelected = selectedCell?.orderId === orderId && selectedCell?.field === field;
-    const isFlaggedCell = Boolean(flaggedOrders[orderId]) && flaggedCells[orderId] === field;
+    const isFlaggedCell = Boolean(flaggedOrders[orderId]) && (field === 'flag' || field === 'orderCode');
 
     return `px-2 py-2 cursor-pointer transition-colors border ${
       alignRight ? 'text-right tabular-nums whitespace-nowrap' : ''
@@ -311,11 +311,11 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           first={startedAt === undefined} onClose={closeGuide} dock={guideStep < 4 ? 'bottom' : 'top'}
           example={guideStep === 2 && (
             <div className="mb-2 border border-black p-2 text-xs">
-              <strong>Ví dụ · DH-XXXX</strong> → Chạm ô → Chọn thẻ
+              <strong>Ví dụ · DH-XXXX</strong> → Chọn đơn → Chọn thẻ
               <div className="my-1 flex flex-wrap gap-1">
                 {scenario.rules.map(rule => <span key={rule.id} className="border border-black bg-soft-gray px-1 font-bold">{rule.code}</span>)}
               </div>
-              Chạm lại ô → Gỡ thẻ
+              Chọn lại đơn → Gỡ thẻ
             </div>
           )}
         />
@@ -328,7 +328,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           </span>
           <span className="inline-flex items-center gap-1 tabular-nums text-gray-200 text-xs">
             <Clock className="w-3.5 h-3.5 text-accent" />
-            <strong className="whitespace-nowrap">{scenario.currentClock}</strong>
+            <strong className="whitespace-nowrap">Mô phỏng {scenario.currentClock}</strong>
             <span className="text-gray-200">→ {scenario.releaseDeadline}</span>
           </span>
         </div>
@@ -338,9 +338,9 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
             onClick={() => { setSelectedCell(null); setGuideStep(0); }}>Hướng dẫn</button>
           <div data-guide="qa-book">
             <RulebookPopover centered
-              buttonLabel="Sổ tay 3 quy tắc"
+              buttonLabel="Sổ tay nghiệp vụ"
               title="Quy chuẩn kiểm tra dữ liệu & luồng (0 dòng code)"
-              contextSummary={scenario.contextStory}
+              contextSummary="Chọn đơn hàng rồi chọn loại lỗi. Ô được nhấn chỉ để mở danh sách. Mỗi đơn có một thẻ, mỗi cặp trùng được tính một lần. Chọn lại đơn để đổi hoặc gỡ thẻ."
               rules={[...QA_RULEBOOK, {code: contact.code, title: contact.label, detail: contact.shortDesc}]}
             />
           </div>
@@ -372,7 +372,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
           <div className="flex items-center gap-2 text-black">
             <Bell className="w-4 h-4 text-accent flex-shrink-0" />
             <span>
-              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;19:53 rồi! Khách đang xếp hàng chờ 20:00 mở bán — xem gợi ý rồi tự kiểm tra trước khi quyết định nhé!&rdquo;
+              <strong>Trưởng nhóm Vận hành nhắn:</strong> &ldquo;Khách đang chờ mở bán — xem gợi ý rồi tự kiểm tra trước khi quyết định nhé!&rdquo;
             </span>
           </div>
           <button
@@ -434,28 +434,37 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
         {visibleTab === 'DATA_GRID' && (
           <div className="space-y-2">
             <div className="text-xs text-neutral-800">
-              Bấm thẳng vào <strong>ô dữ liệu nghi sai</strong> (Ngày, Khách, SĐT, Đơn giá, Thành tiền, Địa chỉ) để gắn cờ lỗi.
+              Chọn <strong>đơn hàng</strong> rồi chọn loại lỗi. Nhấn ô bất kỳ trên dòng để gắn, đổi hoặc gỡ thẻ.
+              Dùng phím mũi tên để di chuyển, Enter hoặc Space để chọn, Esc để đóng.
             </div>
 
-            <div data-guide="qa-orders" className="overflow-x-auto max-h-[48vh] overflow-y-auto border-2 border-black">
+            <div data-guide="qa-orders" className="overflow-x-auto snap-x snap-mandatory scroll-pl-[76px] scroll-pt-12 max-h-[48vh] overflow-y-auto border-2 border-black">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-soft-gray border-b-2 border-black text-xs font-black uppercase sticky top-0 z-10">
                   <tr>
-                    <th className="px-2 py-2">Mã</th>
-                    <th className="px-2 py-2">Ngày / Giờ</th>
-                    <th className="px-2 py-2">Khách hàng</th>
-                    <th className="px-2 py-2">SĐT</th>
-                    <th className="px-2 py-2">Sản phẩm</th>
-                    <th className="px-2 py-2 text-right">SL</th>
-                    <th className="px-2 py-2 text-right">Đơn giá</th>
-                    <th className="px-2 py-2 text-right">Thành tiền</th>
-                    <th className="px-2 py-2">Địa chỉ</th>
-                    <th className="px-2 py-2 text-center">Cờ QA</th>
+                    {fields.map(field => (
+                      <th key={field} scope="col" className={`px-2 py-2 whitespace-nowrap ${field === 'orderCode' ? 'sticky left-0 bg-soft-gray w-[76px]' : 'snap-start'}`}>
+                        {CELL_FIELD_LABEL[field]}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {scenario.orders.map(order => {
+                  {scenario.orders.map((order, rowIndex) => {
                     const flaggedCat = flaggedOrders[order.id] || null;
+                    const flagLabel = scenario.rules.find(rule => rule.id === flaggedCat)?.code;
+                    const values: Record<InspectableCellField, string | number> = {
+                      orderCode: order.orderCode,
+                      orderDate: order.orderDate + '\n' + order.orderTime,
+                      customerName: order.customerName,
+                      phone: order.phone,
+                      productName: order.productName,
+                      quantity: order.quantity,
+                      unitPriceVnd: formatPrice(order.unitPriceVnd),
+                      totalPriceVnd: formatPrice(order.totalPriceVnd),
+                      address: order.address || '—',
+                      flag: flagLabel ?? '—',
+                    };
                     const isRowSelected = selectedCell?.orderId === order.id;
                     const isShaking = shakingOrderId === order.id;
 
@@ -473,98 +482,33 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                                 : 'bg-white'
                           }`}
                         >
-                          <td
-                            onClick={() => handleSelectCell(order.id, 'orderCode')}
-                            className="px-2 py-2 tabular-nums font-bold text-black whitespace-nowrap cursor-pointer"
-                          >
-                            {order.orderCode}
-                          </td>
-
-                          {/* Cell: Date */}
-                          <td
-                            data-testid={`order-cell-${order.id}-orderDate`}
-                            onClick={() => handleSelectCell(order.id, 'orderDate')}
-                            className={`${getCellClass(order.id, 'orderDate')} tabular-nums whitespace-nowrap`}
-                          >
-                            <div>{order.orderDate}</div>
-                            <div className="text-xs text-muted-gray">{order.orderTime}</div>
-                          </td>
-
-                          {/* Cell: Customer Name */}
-                          <td
-                            data-testid={`order-cell-${order.id}-customerName`}
-                            onClick={() => handleSelectCell(order.id, 'customerName')}
-                            className={`${getCellClass(order.id, 'customerName')} font-bold whitespace-nowrap`}
-                          >
-                            {order.customerName}
-                          </td>
-
-                          {/* Cell: Phone */}
-                          <td
-                            data-testid={`order-cell-${order.id}-phone`}
-                            onClick={() => handleSelectCell(order.id, 'phone')}
-                            className={`${getCellClass(order.id, 'phone')} tabular-nums whitespace-nowrap`}
-                          >
-                            {order.phone}
-                          </td>
-
-                          <td
-                            onClick={() => handleSelectCell(order.id, 'customerName')}
-                            className="px-2 py-2 max-w-[135px] truncate cursor-pointer text-neutral-800"
-                            title={order.productName}
-                          >
-                            {order.productName}
-                          </td>
-
-                          <td
-                            onClick={() => handleSelectCell(order.id, 'totalPriceVnd')}
-                            className="px-2 py-2 text-right tabular-nums cursor-pointer"
-                          >
-                            {order.quantity}
-                          </td>
-
-                          {/* Cell: Unit Price */}
-                          <td
-                            data-testid={`order-cell-${order.id}-unitPriceVnd`}
-                            onClick={() => handleSelectCell(order.id, 'unitPriceVnd')}
-                            className={getCellClass(order.id, 'unitPriceVnd', true)}
-                          >
-                            {formatPrice(order.unitPriceVnd)}
-                          </td>
-
-                          {/* Cell: Total Price */}
-                          <td
-                            data-testid={`order-cell-${order.id}-totalPriceVnd`}
-                            onClick={() => handleSelectCell(order.id, 'totalPriceVnd')}
-                            className={`${getCellClass(order.id, 'totalPriceVnd', true)} font-bold`}
-                          >
-                            {formatPrice(order.totalPriceVnd)}
-                          </td>
-
-                          {/* Cell: Address */}
-                          <td
-                            data-testid={`order-cell-${order.id}-address`}
-                            onClick={() => handleSelectCell(order.id, 'address')}
-                            className={`${getCellClass(order.id, 'address')} max-w-[140px] truncate`}
-                            title={order.address}
-                          >
-                            {order.address}
-                          </td>
-
-                          {/* QA Flag Status */}
-                          <td
-                            onClick={() => handleSelectCell(order.id, flaggedCells[order.id] ?? 'orderDate')}
-                            className="px-2 py-2 text-center whitespace-nowrap cursor-pointer"
-                          >
-                            {flaggedCat ? (
-                              <span className="inline-flex max-w-36 whitespace-normal items-center gap-1 bg-live-red text-white px-2 py-0.5 text-xs font-black uppercase">
-                                <Bug className="w-3 h-3" />
-                                {scenario.rules.find(rule => rule.id === flaggedCat)?.code}
-                              </span>
-                            ) : (
-                              <span className="text-xs font-bold text-muted-gray">—</span>
-                            )}
-                          </td>
+                          {fields.map((field, col) => {
+                            const index = rowIndex * fields.length + col;
+                            const numeric = ['quantity', 'unitPriceVnd', 'totalPriceVnd'].includes(field);
+                            const width = field === 'flag' ? 'min-w-16 max-w-20 text-left'
+                              : field === 'address' || field === 'productName' ? 'min-w-28 max-w-40 text-left'
+                              : 'whitespace-pre';
+                            return (
+                              <td key={field} className={field === 'orderCode' ? 'sticky left-0 bg-white font-bold' : ''}>
+                                <button type="button" data-cell={index} data-testid={`order-cell-${order.id}-${field}`}
+                                  aria-label={`${order.orderCode} · ${CELL_FIELD_LABEL[field]} · ${values[field]}`}
+                                  tabIndex={cursor === index ? 0 : -1}
+                                  onFocus={() => setCursor(index)}
+                                  onKeyDown={event => moveCell(event, index)}
+                                  onClick={event => {
+                                    origin.current = event.currentTarget;
+                                    setCursor(index);
+                                    handleSelectCell(order.id, field);
+                                  }}
+                                  className={`${getCellClass(order.id, field, numeric)} w-full min-h-10
+                                    focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black
+                                    ${width}`}
+                                >
+                                  {values[field]}
+                                </button>
+                              </td>
+                            );
+                          })}
                         </tr>
 
                       </React.Fragment>
@@ -574,16 +518,15 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               </table>
             </div>
             {selectedCell && selectedOrder && (
-              <div ref={picker} className="bg-soft-gray border-2 border-accent p-2 scroll-mt-16" role="group" aria-label="Loại lỗi">
+              <div ref={picker} onKeyDown={event => { if (event.key === 'Escape') closePicker(); }} className="bg-soft-gray border-2 border-accent p-2 scroll-mt-16" role="group" aria-label="Loại lỗi">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-black">
-                    Đơn <span className="tabular-nums">{selectedOrder.orderCode}</span> • Ô{' '}
+                    Đơn <span className="tabular-nums">{selectedOrder.orderCode}</span> • Cột{' '}
                     <span className="text-live-red">{CELL_FIELD_LABEL[selectedCell.field]}</span>:
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {scenario.rules.map(rule => {
                       const isCurrentFlag = selectedFlag === rule.id;
-                      const isSuggested = suggestedCategory === rule.id;
                       return (
                         <button
                           key={rule.id}
@@ -592,13 +535,11 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                           type="button"
                           onClick={e => {
                             e.stopPropagation();
-                            handleTagOrder(selectedOrder.id, rule.id, selectedCell.field);
+                            handleTagOrder(selectedOrder.id, rule.id);
                           }}
                           className={`px-2.5 py-2 text-xs whitespace-normal font-black uppercase border-2 transition-colors ${
                             isCurrentFlag
                               ? 'bg-live-red text-white border-live-red'
-                              : isSuggested
-                                ? 'bg-accent text-black border-black hover:bg-black hover:text-white'
                                 : 'bg-white text-black border-black hover:bg-black hover:text-white'
                           }`}
                         >
@@ -617,7 +558,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold border border-black bg-white hover:bg-neutral-200 text-black"
                       >
                         <X className="w-3 h-3" />
-                        <span>Gỡ thẻ (Đơn sạch)</span>
+                        <span>Gỡ thẻ</span>
                       </button>
                     )}
                   </div>
@@ -645,6 +586,12 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                 return (
                   <div key={node.id} className="flex flex-col items-center">
                     <div
+                      onKeyDown={event => {
+                        if (event.key === 'Escape' && isExpanded) {
+                          setExpandedNodeId(null);
+                          event.currentTarget.querySelector('button')?.focus();
+                        }
+                      }}
                       data-testid={`flow-node-${node.id}`}
                       className={`w-full border-2 transition-colors ${
                         isShaking ? 'fault-shake' : ''
@@ -806,12 +753,12 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               htmlFor="qa-bug-report-note"
               className="block text-xs font-black uppercase text-black mb-1"
             >
-              Tóm tắt lỗi nghiêm trọng nhất gửi Đội Kỹ Thuật (≥10 ký tự)
+              Tóm tắt lỗi nghiêm trọng nhất, hậu quả và lý do quyết định (≥10 ký tự)
             </label>
             <input
               id="qa-bug-report-note"
               type="text"
-              placeholder="Nêu kết quả kiểm tra và lý do bạn chọn quyết định này…"
+              placeholder="Nêu lỗi, hậu quả và lý do mở bán hoặc tạm hoãn…"
               value={bugReportNote}
               onChange={e => {
                 setBugReportNote(e.target.value);
@@ -821,6 +768,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               }}
               className="w-full border-2 border-black px-2.5 py-2 text-xs focus:outline-none focus:border-accent"
             />
+            <ExplanationTip value={bugReportNote} />
           </div>
 
           {/* Single Primary Submit CTA */}

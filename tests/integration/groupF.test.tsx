@@ -157,5 +157,6 @@ it('does not infer flow performance after expiry without opening the diagram', (
   expect(screen.getByText(/Bạn chưa mở sơ đồ thanh toán trước khi hết giờ/i)).toBeInTheDocument();
   const row = loadSession().profile?.experiences[0];
   expect(row?.score).toBe(10);
-  expect(row?.observations.map(o => o.activity)).toEqual(['data', 'release']);
+  expect(row?.observations.map(o => o.activity)).toEqual(['data', 'flow', 'release']);
+  expect(row?.observations[1]).toMatchObject({ level: 'unknown', fact: expect.stringContaining('Chưa mở sơ đồ') });
 });
