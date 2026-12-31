@@ -57,7 +57,7 @@ describe('LucidTask v2.1 Foundation, Fake Door (H4) & UI Governance Sanity Suite
       />
     );
 
-    const trigger = screen.getByRole('button', { name: /Sổ tay 3 quy tắc/i });
+    const trigger = screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     fireEvent.click(trigger);

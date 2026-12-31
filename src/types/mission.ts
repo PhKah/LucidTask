@@ -9,7 +9,7 @@ export type MissionId = 'IND_LOG_COLDCHAIN' | 'IND_QA_DATA';
 export interface MissionCriterionAudit {
   id: string;
   label: string;
-  status: 'PASS' | 'PARTIAL' | 'FAIL';
+  status: 'PASS' | 'PARTIAL' | 'FAIL' | 'UNOBSERVED';
   summary: string;
   detail: string;
 }
@@ -33,12 +33,11 @@ export interface CargoLot {
   code: string;
   name: string;
   totalTons: number;
-  shelfLifeHours: number;
+  shelfLifeHours?: number;
   nextDayDelayHours: number;
   shelfLifeLabel: string;
   tempRequirementLabel: string;
-  minTempC: number;
-  maxTempC: number;
+  temperatureRanges: readonly (readonly [min: number, max: number])[];
   deadlineLabel: string;
   slaPenaltyPerTonPerHourVnd: number;
   valuePerTonVnd: number;
@@ -76,16 +75,18 @@ export interface LogisticsScenario {
   lots: CargoLot[];
   resources: TransportResource[];
   aiCopilotTrapAllocation: LogisticsAllocationMatrix;
-  aiCopilotMessage: string;
   optimalDamageVnd: number;
   baselineWrongDamageVnd: number;
 }
 
 export interface LogisticsSubmission {
+  timedOut?: boolean;
   allocation: LogisticsAllocationMatrix;
   invalidEstimateAtTimeout?: boolean;
+  roundedEstimate?: boolean;
   estimatedDamageMillionVnd: number | null;
   contingencyPlanText: string;
+  hintCount?: number;
   aiTriggered: boolean;
   elapsedSeconds: number;
   editCount: number;
@@ -112,6 +113,7 @@ export interface RealWorldConsequence {
 }
 
 export interface LogisticsEvaluationResult {
+  timedOut?: boolean;
   missionId: 'IND_LOG_COLDCHAIN';
   totalAllocatedTons: number;
   performance: {
@@ -130,7 +132,7 @@ export interface LogisticsEvaluationResult {
     optimalCostVnd: number;
     aiCostVnd: number;
     criteria: MissionCriterionAudit[];
-    aiOutcome: 'SELF' | 'EQUIVALENT' | 'IMPROVED' | 'DIFFERENT' | 'WORSE' | 'TRADEOFF' | 'INSUFFICIENT';
+    aiOutcome: 'EQUIVALENT' | 'IMPROVED' | 'DIFFERENT' | 'WORSE' | 'TRADEOFF' | 'INSUFFICIENT';
     aiSummary: string;
     aiComparison: string;
   };
@@ -143,6 +145,7 @@ export interface LogisticsEvaluationResult {
     spoiledTons: number;
     lateTons: number;
     spoilageVnd: number;
+    storageCauses: string[];
     penaltyVnd: number;
   }[];
   estimateDifferenceVnd: number | null;
@@ -160,8 +163,10 @@ export interface LogisticsEvaluationResult {
   lotCBufferedProperly: boolean;
   lotBSavedFully: boolean;
   invalidEstimateAtTimeout?: boolean;
+  roundedEstimate?: boolean;
   estimatedDamageMillionVnd?: number | null;
   contingencyPlanText?: string;
+  hintCount?: number;
   aiViewed: boolean;
   consequence: RealWorldConsequence;
 }
@@ -236,17 +241,19 @@ export interface QaDataScenario {
     flaggedOrders: Record<string, DefectCategory>;
     flaggedNodes: Record<string, string>;
     recommendedDecision: 'APPROVE_RELEASE' | 'BLOCK_RELEASE';
-    aiMessage: string;
   };
 }
 
 export type ReleaseDecision = 'BLOCK_RELEASE' | 'APPROVE_RELEASE';
 
 export interface QaSubmission {
+  timedOut?: boolean;
+  flowOpened?: boolean;
   flaggedOrders: Record<string, DefectCategory>;
   flaggedNodes: Record<string, string>; // nodeId -> selected bugOptionId
   releaseDecision: ReleaseDecision | null;
   bugReportNote: string;
+  hintCount?: number;
   aiTriggered: boolean;
   elapsedSeconds: number;
   tabSwitchCount: number;
@@ -257,7 +264,7 @@ export interface OrderAuditRow {
   orderCode: string;
   expectedDefect: DefectCategory | null;
   userFlagged: DefectCategory | null;
-  status: 'TRUE_POSITIVE' | 'WRONG_CATEGORY' | 'MISSED_BUG' | 'FALSE_POSITIVE' | 'CLEAN_OK';
+  status: 'PAIR_COVERED' | 'TRUE_POSITIVE' | 'WRONG_CATEGORY' | 'MISSED_BUG' | 'FALSE_POSITIVE' | 'CLEAN_OK';
   explanation: string;
 }
 
@@ -272,6 +279,8 @@ export interface FlowNodeAuditRow {
 }
 
 export interface QaEvaluationResult {
+  timedOut?: boolean;
+  flowOpened?: boolean;
   missionId: 'IND_QA_DATA';
   orderAudits: OrderAuditRow[];
   flowAudits: FlowNodeAuditRow[];
@@ -286,6 +295,7 @@ export interface QaEvaluationResult {
   releaseDecisionCorrect: boolean;
   bugReportNote?: string;
   tabSwitchCount?: number;
+  hintCount?: number;
   aiViewed: boolean;
   performance: {
     score: number | null;

@@ -9,7 +9,7 @@ export type Answers = Partial<Record<Activity, ActivityInterest>>;
 export interface Observation {
   activity: Activity;
   fact: string;
-  level: 'strong' | 'partial' | 'practice';
+  level: 'strong' | 'partial' | 'practice' | 'unknown';
 }
 
 export interface Experience {

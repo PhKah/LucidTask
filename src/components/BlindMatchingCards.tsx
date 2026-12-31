@@ -79,7 +79,7 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
         <p className="text-xs text-muted-gray leading-relaxed max-w-3xl">
           {isRevealed
             ? 'Hãy kiểm tra thông tin đào tạo trực tiếp với trường.'
-            : 'Ưu tiên hoạt động bạn thích, sau đó xem xét điều bạn đã làm được trong ca. Khi chưa có phản hồi, thẻ chỉ để tham khảo. Chọn một thẻ để mở tên trường.'}
+            : 'Ưu tiên Thích, Bình thường, Chưa phản hồi rồi Không thích. Trong mỗi nhóm, xét bằng chứng thực hành. Các thẻ đồng hạng có cùng mức ưu tiên. Khi chưa có phản hồi, thẻ chỉ để tham khảo. Chọn một thẻ để mở tên trường.'}
         </p>
       </div>
 
@@ -112,6 +112,8 @@ export const BlindMatchingCards: React.FC<BlindMatchingCardsProps> = ({
                     <span>{item.group}</span>
                   </div>
                 </div>
+                {matchedPrograms.some(other => other !== item && other.rank === item.rank) &&
+                  <p className="text-xs font-semibold">Đồng hạng {item.rank}</p>}
                 <p className="mb-3 text-sm">{reason}</p>
                 {/* Identity: Blind vs. Revealed */}
                 {isRevealed ? (

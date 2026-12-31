@@ -22,7 +22,7 @@ const clamp = (value: number, min = 0, max = 100): number =>
 const formatMillion = (vnd: number): string => {
   if (!vnd) return '0';
   const m = vnd / 1_000_000;
-  return Number.isInteger(m) ? `${m} triệu` : `${m.toFixed(1)} triệu`;
+  return `${m.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} triệu`;
 };
 
 /* ============================================================================
@@ -179,15 +179,19 @@ function auditAllocation(input: LogisticsAllocationMatrix) {
   const lotCInColdStorage = alloc.LOT_C.COLD_STORAGE_HP;
   const lossDetails: string[] = [];
   const lotAudits = scenario.lots.map(lot => {
+    const storageCauses = new Set<string>();
     let spoiledTons = 0;
     let lateTons = 0;
     for (const resource of scenario.resources) {
       const tons = alloc[lot.id][resource.id];
       if (!tons) continue;
       const wrongTemperature = violatesTemperature(lot, resource);
-      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours < scenario.stagingHours;
+      const expired = resource.id === 'NEXT_DAY_PORT' && lot.shelfLifeHours !== undefined && lot.shelfLifeHours < scenario.stagingHours;
       if (wrongTemperature || expired) {
         spoiledTons += tons;
+        storageCauses.add(expired ? `lưu bãi ${scenario.stagingHours} giờ, quá giới hạn ${lot.shelfLifeHours} giờ`
+          : resource.category === 'NEXT_DAY_STAGING' ? 'bãi không làm lạnh'
+          : resource.category === 'COLD_STORAGE' ? 'kho quá lạnh' : 'xe không đủ lạnh');
         const reason = expired
           ? `chờ ngoài bãi ${scenario.stagingHours} giờ, vượt giới hạn ${lot.shelfLifeHours} giờ`
           : `${resource.shortLabel} không đáp ứng mức ${lot.tempRequirementLabel}`;
@@ -201,12 +205,13 @@ function auditAllocation(input: LogisticsAllocationMatrix) {
     }
     const penaltyVnd = lateTons * lot.nextDayDelayHours * lot.slaPenaltyPerTonPerHourVnd;
     if (lateTons) {
-      lossDetails.push(`${lot.name} lưu kho ở 0°C còn nguyên chất lượng. Phạt giao trễ ${lateTons} tấn × ${lot.nextDayDelayHours} giờ × ${formatMillion(lot.slaPenaltyPerTonPerHourVnd)} đồng = ${formatMillion(penaltyVnd)} đồng.`);
+      lossDetails.push(`${lot.name} lưu kho ở −18°C còn nguyên chất lượng. Phạt giao trễ ${lateTons} tấn × ${lot.nextDayDelayHours} giờ × ${formatMillion(lot.slaPenaltyPerTonPerHourVnd)} đồng = ${formatMillion(penaltyVnd)} đồng.`);
     }
     return {
       allocatedTons: totals.perLotAllocated[lot.id],
       onTimeTons: totals.perLotAllocated[lot.id] - spoiledTons - lateTons,
       id: lot.id, name: lot.name, spoiledTons, lateTons,
+      storageCauses: [...storageCauses].sort(),
       spoilageVnd: spoiledTons * lot.valuePerTonVnd, penaltyVnd,
     };
   });
@@ -241,6 +246,17 @@ function percent(numerator: number, denominator: number): number {
   return Math.max(0, Math.min(100, numerator / denominator * 100));
 }
 
+// A common denominator keeps all products exact for this scenario's whole tons
+// and VND (even twice the numerator stays below Number.MAX_SAFE_INTEGER).
+export function logisticsScore(cost: number, intact: number, onTime: number) {
+  const total = bestPlan.totals.totalAllocatedTons;
+  const limit = bestPlan.onTimeTons;
+  const denominator = cost * total * limit;
+  const numerator = 50 * Math.min(bestPlan.totalCostVnd, cost) * total * limit
+    + 35 * intact * cost * limit + 15 * Math.min(onTime, limit) * cost * total;
+  return Math.floor((2 * numerator + denominator) / (2 * denominator));
+}
+
 function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
   const totalTons = LOGISTICS_COLDCHAIN_SCENARIO.lots.reduce((sum, lot) => sum + lot.totalTons, 0);
   const intactTons = audit.totals.totalAllocatedTons - audit.spoiledTons;
@@ -248,7 +264,6 @@ function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
   const financial = percent(bestPlan.totalCostVnd, audit.totalCostVnd);
   const preservation = percent(intactTons, totalTons);
   const delivery = percent(audit.onTimeTons, bestPlan.onTimeTons);
-  const raw = 0.50 * financial + 0.35 * preservation + 0.15 * delivery;
   return {
     totalTons, intactTons, spoiledTons: audit.spoiledTons,
     errors: audit.errors, totalCostVnd: audit.totalCostVnd,
@@ -256,8 +271,7 @@ function operationalMetrics(audit: ReturnType<typeof auditAllocation>) {
     onTimeTons: audit.onTimeTons, maxOnTimeTons: bestPlan.onTimeTons,
     actualOnTimePercent: percent(audit.onTimeTons, totalTons),
     financial: valid ? financial : null, preservation: valid ? preservation : null,
-    delivery: valid ? delivery : null, score: valid ? Math.round(raw) : null,
-    raw: valid ? raw : null,
+    delivery: valid ? delivery : null, score: valid ? logisticsScore(audit.totalCostVnd, intactTons, audit.onTimeTons) : null,
   };
 }
 
@@ -269,13 +283,12 @@ export function logisticsLesson() {
   const waiting = optimalAllocation.LOT_A.COLD_STORAGE_HP;
   alternative.LOT_A.NEXT_DAY_PORT = waiting;
   return {
-    capacity: LOGISTICS_COLDCHAIN_SCENARIO.resources.reduce((sum, r) =>
-      sum + (r.category === 'AFTERNOON_VEHICLE' ? r.maxCapacityTons ?? 0 : 0), 0),
+    capacity: fleetCapacity,
     waiting,
-    salmonYardDamage: auditAllocation(alternative).spoilageDamageVnd,
+    butterYardDamage: auditAllocation(alternative).spoilageDamageVnd,
     frozen: LOGISTICS_COLDCHAIN_SCENARIO.lots.find(lot => lot.id === 'LOT_C')!,
     fruitTons: bestPlan.totals.perLotAllocated.LOT_B,
-    salmonTons: bestPlan.totals.perLotAllocated.LOT_A - waiting,
+    butterTons: bestPlan.totals.perLotAllocated.LOT_A - waiting,
   };
 }
 
@@ -307,6 +320,16 @@ export function compareDispatch(plan: Comparison, reference: Comparison) {
   };
 }
 
+const fleet = LOGISTICS_COLDCHAIN_SCENARIO.resources.filter(r => r.category === 'AFTERNOON_VEHICLE');
+export const fleetCapacity = fleet.reduce((sum, r) => sum + r.maxCapacityTons!, 0);
+export const smallestTrip = Math.min(...fleet.map(r => r.maxCapacityTons!));
+
+export function loadStatus(tons: number): MissionCriterionAudit['status'] {
+  if (!tons) return 'UNOBSERVED';
+  if (tons === fleetCapacity) return 'PASS';
+  return tons >= smallestTrip ? 'PARTIAL' : 'FAIL';
+}
+
 export function evaluateLogisticsMission(
   submission: LogisticsSubmission
 ): LogisticsEvaluationResult {
@@ -316,71 +339,63 @@ export function evaluateLogisticsMission(
     lotCInColdStorage, lossDetails, lotAudits, lotCBufferedProperly, lotBSavedFully,
     slaPenaltyVnd, spoilageDamageVnd, totalFinancialDamageVnd, balanced, isOptimal } = audit;
   const estimate = submission.estimatedDamageMillionVnd;
-  const estimateDifferenceVnd = typeof estimate === 'number' && Number.isFinite(estimate * 1_000_000)
-    ? Math.round(estimate * 1_000_000) - totalFinancialDamageVnd : null;
+  const estimateVnd = typeof estimate === 'number' && estimate >= 0 ? Math.round(estimate * 1e6) : NaN;
+  const estimateDifferenceVnd = !audit.errors.length && Number.isSafeInteger(estimateVnd)
+    ? estimateVnd - totalFinancialDamageVnd : null;
   const financialSummary = `Hỏng hàng ${formatMillion(spoilageDamageVnd)} đồng. Phạt giao trễ ${formatMillion(slaPenaltyVnd)} đồng. Tổng thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng.`;
   const report = [...lossDetails, financialSummary].join(' ');
 
   const { spoiledTons } = audit;
   const totalTons = scenario.lots.reduce((sum, lot) => sum + lot.totalTons, 0);
-  const { raw, ...metrics } = operationalMetrics(audit);
+  const metrics = operationalMetrics(audit);
   const delta = compareDispatch(audit, aiPlan);
   const gain = aiPlan.totalCostVnd - audit.totalCostVnd ||
     aiPlan.spoiledTons - spoiledTons || audit.onTimeTons - aiPlan.onTimeTons;
-  const aiOutcome = !submission.aiTriggered ? 'SELF'
-    : raw === null ? 'INSUFFICIENT'
+  const aiOutcome = metrics.score === null ? 'INSUFFICIENT'
     : dispatchKey(alloc) === dispatchKey(scenario.aiCopilotTrapAllocation) ? 'EQUIVALENT'
     : delta.tradeoff ? 'TRADEOFF'
     : gain > 0 ? 'IMPROVED' : gain < 0 ? 'WORSE' : 'DIFFERENT';
   const verdict = {
-    SELF: 'Chưa xem gợi ý AI.',
-    INSUFFICIENT: 'Đã xem gợi ý. Bài chưa hợp lệ nên chưa thể so sánh hiệu quả với AI.',
-    EQUIVALENT: 'Phân bổ tương đương phương án tham chiếu AI. 2 tấn trái cây bị hỏng.',
-    IMPROVED: 'Phương án khác và cải thiện kết quả so với AI.',
-    TRADEOFF: 'Phương án khác và có sự đánh đổi so với AI.',
-    DIFFERENT: 'Phân bổ khác nhưng tổng chi phí, lượng hỏng và giao đúng hạn bằng phương án AI.',
-    WORSE: 'Phương án khác và kém hiệu quả hơn phương án AI.',
+    INSUFFICIENT: 'Bài chưa hợp lệ nên chưa thể so sánh hiệu quả với phương án tham khảo.',
+    EQUIVALENT: `Phân bổ tương đương phương án tham khảo. ${spoiledTons} tấn trái cây bị hỏng.`,
+    IMPROVED: 'Phương án của bạn cải thiện kết quả so với phương án tham khảo.',
+    TRADEOFF: 'Phương án khác và có sự đánh đổi so với phương án tham khảo.',
+    DIFFERENT: 'Phân bổ khác nhưng tổng chi phí, lượng hỏng và giao đúng hạn bằng phương án tham khảo.',
+    WORSE: 'Phương án khác và kém hiệu quả hơn phương án tham khảo.',
   }[aiOutcome];
-  const comparison = `Đề xuất AI làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
+  const comparison = `Phương án tham khảo làm hỏng ${aiPlan.spoiledTons} tấn trái cây, thiệt hại ${formatMillion(aiPlan.totalFinancialDamageVnd)} đồng, đạt ${aiMetrics.score}/100. ` +
     `Bạn làm hỏng ${spoiledTons} tấn, thiệt hại ${formatMillion(totalFinancialDamageVnd)} đồng. ` +
-    (raw === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
+    (metrics.score === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const criteria: MissionCriterionAudit[] = [
-    {
-      id: 'CRIT_CAPACITY',
-      label: 'Hạng mục 3/4 — Tự kiểm soát tải trọng vật lý',
-      status: overloadViolationsCount === 0 && balanced ? 'PASS' : 'FAIL',
-      summary:
-        overloadViolationsCount === 0
-          ? 'Không có xe hoặc kho vượt tải trọng.'
-          : `Phát hiện ${overloadViolationsCount} phương tiện/kho bị xếp QUÁ TẢI so với định mức vật lý.`,
-      detail:
-        overloadViolationsCount === 0
-          ? `Đã xếp ${totals.totalAllocatedTons}/42 tấn. Điều kiện bảo quản được đánh giá riêng.`
-          : vehicleAudits
-              .filter(v => v.isOverloaded)
-              .map(v => `${v.resourceName}: xếp ${v.assignedTons} tấn / định mức ${v.maxCapacityTons} tấn (vượt ${v.overloadAmount} tấn).`)
-              .join(' '),
-    },
     {
       id: 'CRIT_BUFFERING',
       label: 'Hạng mục 1/4 — Kho đệm cấp đông & Bảo toàn nhiệt độ',
       status: spoilageDamageVnd ? 'FAIL' : lotCBufferedProperly ? 'PASS' : 'PARTIAL',
       summary: `Kho HP nhận ${lotCInColdStorage}/10 tấn lô C. Tổng khối lượng hỏng là ${spoiledTons}/${totalTons} tấn.`,
-      detail: vehicleAudits.flatMap(row => row.storageIssues).join(' ') || 'Hàng đã phân bổ đáp ứng điều kiện bảo quản.',
+      detail: vehicleAudits.flatMap(row => row.storageIssues).join(' ') || (totals.afternoonTons + totals.nextDayTons > 0 ? 'Hàng đã phân bổ đáp ứng điều kiện bảo quản.' : 'Chưa có hàng được phân bổ để đánh giá điều kiện bảo quản.'),
     },
     {
       id: 'CRIT_DAMAGE_MATH',
-      label: 'Hạng mục 2/4 — Cân nhắc tiền phạt giao trễ SLA và thiệt hại do hỏng hàng',
+      label: 'Hạng mục 2/4 — Chi phí phương án đã chọn',
       status: isOptimal ? 'PASS' : balanced && !overloadViolationsCount &&
-        totalFinancialDamageVnd <= scenario.baselineWrongDamageVnd ? 'PARTIAL' : 'FAIL',
-      summary: financialSummary,
-      detail: lossDetails.join(' ') || 'Không phát sinh thiệt hại trên phần hàng đã phân bổ.',
+        audit.totalCostVnd <= aiPlan.totalCostVnd ? 'PARTIAL' : 'FAIL',
+      summary: `Tổng chi phí ${formatMillion(audit.totalCostVnd)} đồng, gồm vận hành và thiệt hại. ` + financialSummary,
+      detail: lossDetails.join(' ') || (totals.afternoonTons + totals.nextDayTons > 0 ? 'Không phát sinh thiệt hại trên phần hàng đã phân bổ.' : 'Chưa có hàng được phân bổ để đánh giá thiệt hại.'),
+    },
+    {
+      id: 'CRIT_CAPACITY',
+      label: 'Hạng mục 3/4 — Tự kiểm soát tải trọng vật lý',
+      status: loadStatus(totals.afternoonTons),
+      summary: !totals.afternoonTons ? 'Chưa sử dụng xe chiều. Chưa đủ dữ liệu đánh giá.'
+        : `Xe chiều chở ${totals.afternoonTons}/${fleetCapacity} tấn. Không quá tải.` +
+          (totals.afternoonTons < smallestTrip ? ' Hãy tận dụng thêm chỗ trống trên xe.' : ''),
+      detail: `Kho và bãi giữ ${totals.nextDayTons} tấn. Điều kiện bảo quản được đánh giá riêng.`,
     },
     {
       id: 'CRIT_AI_TRAP',
-      label: 'Hạng mục 4/4 — Đối chiếu phương án tham chiếu AI',
+      label: 'Hạng mục 4/4 — Đối chiếu phương án tham khảo',
       status: aiOutcome === 'IMPROVED' ? 'PASS' : aiOutcome === 'WORSE' ? 'FAIL' : 'PARTIAL',
-      summary: submission.aiTriggered ? 'Đã xem gợi ý AI.' : 'Chưa mở trợ lý mô phỏng.',
+      summary: verdict,
       detail: comparison,
     },
   ];
@@ -393,7 +408,7 @@ export function evaluateLogisticsMission(
       ...item, status: 'FAIL', summary: 'Tạm tính trên phần hàng đã xếp. ' + financialSummary,
     };
     if (audit.errors.length && item.id === 'CRIT_BUFFERING' && !metrics.spoiledTons) {
-      return { ...item, status: 'PARTIAL' };
+      return { ...item, status: totals.afternoonTons + totals.nextDayTons > 0 ? 'PARTIAL' : 'UNOBSERVED' };
     }
     return item;
   });
@@ -408,7 +423,7 @@ export function evaluateLogisticsMission(
     headline = lotAudits.filter(lot => lot.spoiledTons)
       .map(lot => `${lot.spoiledTons} tấn ${lot.name} hư hỏng 100%`).join('. ');
   } else if (isOptimal) {
-    headline = `Cứu trọn ${totals.perLotAllocated.LOT_B} tấn Trái cây & Giảm thiệt hại tối đa. So với đề xuất AI, thiệt hại giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng. Tiết kiệm ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng tổng chi phí.`;
+    headline = `Bạn đã giảm ${formatMillion(aiPlan.totalFinancialDamageVnd - totalFinancialDamageVnd)} đồng thiệt hại và tiết kiệm tổng cộng ${formatMillion(aiPlan.totalCostVnd - audit.totalCostVnd)} đồng sau khi tính chi phí vận hành so với phương án tham khảo.`;
   } else {
     headline = 'Hàng được bảo quản đúng nhưng chi phí giao trễ chưa tối ưu.';
   }
@@ -443,8 +458,11 @@ export function evaluateLogisticsMission(
     lotCBufferedProperly,
     lotBSavedFully,
     invalidEstimateAtTimeout: submission.invalidEstimateAtTimeout,
-    estimatedDamageMillionVnd: submission.estimatedDamageMillionVnd,
+    roundedEstimate: submission.roundedEstimate || (Number.isSafeInteger(estimateVnd) && estimateVnd / 1e6 !== estimate),
+    estimatedDamageMillionVnd: Number.isSafeInteger(estimateVnd) ? estimateVnd / 1e6 : null,
     contingencyPlanText: submission.contingencyPlanText,
+    hintCount: submission.hintCount,
+    timedOut: submission.timedOut,
     aiViewed: submission.aiTriggered,
     consequence,
   };
@@ -466,85 +484,54 @@ export function qaTotal(data: number, flow: number, correct: boolean, supported:
   return { decision, support, score: clamp(0.45 * data + 0.35 * flow + decision + support) };
 }
 
+export function releaseEvidence(exact: number, total: number, falseAlarms: number) {
+  return falseAlarms
+    ? `Bạn đã chặn mở bán đúng lúc. Tuy nhiên, bạn ${exact < total ? 'mới ' : ''}xác định đúng ${exact}/${total} nguyên nhân và báo nhầm ${falseAlarms} bước thanh toán. Hãy kiểm tra kỹ hơn trước khi gửi báo cáo cho đội kỹ thuật.`
+    : `Bạn đã chặn mở bán và xác định đúng ${exact}/${total} nguyên nhân nghiêm trọng, không báo nhầm bước nào.`;
+}
+
 export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationResult {
   const scenario = QA_DATA_CLEANING_SCENARIO;
   const userOrders = submission.flaggedOrders;
   const userNodes = submission.flaggedNodes;
 
-  // Handle duplicate pairs fairly: flagging either member of a duplicate pair as DUPLICATE_RECORD counts as catching it!
-  const duplicatePartnerFlaggedCorrectly = new Set<string>();
-  const duplicateOriginalForgiven = new Set<string>();
-
-  for (const [origId, dupId] of QA_DUPLICATE_PAIRS) {
-    const origFlag = userOrders[origId];
-    const dupFlag = userOrders[dupId];
-    if (origFlag === 'DUPLICATE_RECORD' && !dupFlag) {
-      duplicatePartnerFlaggedCorrectly.add(dupId);
-      duplicateOriginalForgiven.add(origId);
-    } else if (origFlag === 'DUPLICATE_RECORD' && dupFlag === 'DUPLICATE_RECORD') {
-      duplicateOriginalForgiven.add(origId);
+  // Each pair contributes one defect. Keep both original tags for the audit.
+  const pairs = new Map<string, OrderAuditRow>();
+  for (const ids of QA_DUPLICATE_PAIRS) {
+    const members = ids.map(id => scenario.orders.find(order => order.id === id)!);
+    const exact = members.find(o => userOrders[o.id] === 'DUPLICATE_RECORD');
+    const owner = exact ?? members.find(o => userOrders[o.id]) ?? members[1];
+    for (const order of members) {
+      const tag = userOrders[order.id] ?? null;
+      const primary = order === owner;
+      const status = primary
+        ? exact ? 'TRUE_POSITIVE' : tag ? 'WRONG_CATEGORY' : 'MISSED_BUG'
+        : tag && tag !== 'DUPLICATE_RECORD' ? 'FALSE_POSITIVE' : 'PAIR_COVERED';
+      const codes = members.map(o => o.orderCode).join(' và ');
+      pairs.set(order.id, {
+        orderCode: order.orderCode, userFlagged: tag, expectedDefect: 'DUPLICATE_RECORD', status,
+        explanation: `${codes} trùng số điện thoại, sản phẩm và số lượng trong vòng 2 phút. ` +
+          (status === 'PAIR_COVERED' ? 'Cặp này chỉ tính một lần.'
+            : status === 'FALSE_POSITIVE' ? 'Thẻ khác trên đơn này là báo nhầm.' : ''),
+      });
     }
   }
-
-  let dataBugsCaughtExact = 0;
-  let dataBugsWrongCategory = 0;
-  let dataFalsePositives = 0;
   const totalExpectedDataBugs = scenario.orders.filter(o => o.expectedDefect !== null).length;
-
   const orderAudits: OrderAuditRow[] = scenario.orders.map(order => {
-    const flagged: DefectCategory | null = userOrders[order.id] || null;
-
-    if (order.expectedDefect !== null) {
-      // Expected bug row
-      if (flagged === order.expectedDefect || duplicatePartnerFlaggedCorrectly.has(order.id)) {
-        dataBugsCaughtExact += 1;
-        return {
-          orderCode: order.orderCode,
-          expectedDefect: order.expectedDefect,
-          userFlagged: flagged || 'DUPLICATE_RECORD',
-          status: 'TRUE_POSITIVE',
-          explanation: order.defectExplanation,
-        };
-      }
-      if (flagged !== null) {
-        dataBugsWrongCategory += 1;
-        return {
-          orderCode: order.orderCode,
-          expectedDefect: order.expectedDefect,
-          userFlagged: flagged,
-          status: 'WRONG_CATEGORY',
-          explanation: order.defectExplanation,
-        };
-      }
-      return {
-        orderCode: order.orderCode,
-        expectedDefect: order.expectedDefect,
-        userFlagged: null,
-        status: 'MISSED_BUG',
-        explanation: order.defectExplanation,
-      };
-    }
-
-    // Expected clean row
-    if (flagged !== null && !duplicateOriginalForgiven.has(order.id)) {
-      dataFalsePositives += 1;
-      return {
-        orderCode: order.orderCode,
-        expectedDefect: null,
-        userFlagged: flagged,
-        status: 'FALSE_POSITIVE',
-        explanation: order.defectExplanation,
-      };
-    }
-
+    const pair = pairs.get(order.id);
+    if (pair) return pair;
+    const flagged: DefectCategory | null = userOrders[order.id] ?? null;
+    const expected = order.expectedDefect;
     return {
-      orderCode: order.orderCode,
-      expectedDefect: null,
-      userFlagged: null,
-      status: 'CLEAN_OK',
+      orderCode: order.orderCode, expectedDefect: expected, userFlagged: flagged,
+      status: expected ? flagged === expected ? 'TRUE_POSITIVE' : flagged ? 'WRONG_CATEGORY' : 'MISSED_BUG'
+        : flagged ? 'FALSE_POSITIVE' : 'CLEAN_OK',
       explanation: order.defectExplanation,
     };
   });
+  const dataBugsCaughtExact = orderAudits.filter(row => row.status === 'TRUE_POSITIVE').length;
+  const dataBugsWrongCategory = orderAudits.filter(row => row.status === 'WRONG_CATEGORY').length;
+  const dataFalsePositives = orderAudits.filter(row => row.status === 'FALSE_POSITIVE').length;
 
   // 2. Evaluate Vietnamese Logic Flow Nodes (7 nodes, 2 expected logic bugs)
   let flowBugsCaughtExact = 0;
@@ -640,7 +627,7 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
           : data > 0
             ? 'PARTIAL'
             : 'FAIL',
-      summary: `Bắt chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu (${dataBugsWrongCategory} lệch thẻ loại, ${dataFalsePositives} báo nhầm đơn sạch).`,
+      summary: `Bắt chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu (${dataBugsWrongCategory} lệch thẻ loại, ${dataFalsePositives} thẻ báo nhầm).`,
       detail:
         dataBugsCaughtExact === totalExpectedDataBugs && dataFalsePositives === 0
           ? 'Hoàn hảo! Bạn đã bắt trọn cả những lỗi kín như ngày 30/02/2026, sai phép tính 3×120k ≠ 240k và 2 cặp đơn trùng lặp cách xa nhau.'
@@ -649,13 +636,14 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     {
       id: 'QA_LOGIC_FLOW',
       label: 'Kiểm thử Sơ đồ Luồng Thanh toán Tiếng Việt (0 dòng code)',
-      status:
+      status: submission.flowOpened === false ? 'UNOBSERVED' :
         flow === 100
           ? 'PASS'
           : flow > 0
             ? 'PARTIAL'
             : 'FAIL',
-      summary: `Phát hiện ${flowBugsCaughtExact}/${totalExpectedFlowBugs} lỗ hổng logic cốt lõi (${flowFalsePositives} đánh dấu nhầm bước sạch).`,
+      summary: submission.flowOpened === false ? 'Chưa mở sơ đồ để kiểm tra.'
+        : `Đúng vị trí ${flowBugsCaught}/${totalExpectedFlowBugs} bước, đúng nguyên nhân ${flowBugsCaughtExact}/${totalExpectedFlowBugs}, bỏ sót ${totalExpectedFlowBugs - flowBugsCaught}, báo nhầm ${flowFalsePositives} bước.`,
       detail:
         flowBugsCaughtExact === 2
           ? 'Bạn đã khoanh vùng đúng cả lỗi âm tiền khi áp mã GIAM100K (Bước 3) lẫn lỗi trừ tiền ví trước khi kiểm tra tồn kho mà không có bước hoàn tiền (Bước 5).'
@@ -664,10 +652,10 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     {
       id: 'QA_RELEASE_GATE',
       label: 'Quyết định phát hành',
-      status: releaseDecisionCorrect ? supported ? 'PASS' : 'PARTIAL' : 'FAIL',
+      status: releaseDecisionCorrect ? supported && !flowFalsePositives ? 'PASS' : 'PARTIAL' : 'FAIL',
       summary: releaseDecisionCorrect ? 'Đã chặn phát hành đúng lúc.' : submission.releaseDecision === null ? 'Chưa quyết định.' : 'Đã duyệt khi còn lỗi thanh toán.',
       detail: submission.releaseDecision === null ? 'Chưa có quyết định để đối chiếu với bằng chứng.'
-        : supported ? releaseDecisionCorrect ? 'Bạn đã nêu đúng nguyên nhân của lỗi thanh toán nghiêm trọng.'
+        : supported ? releaseDecisionCorrect ? releaseEvidence(flowBugsCaughtExact, totalExpectedFlowBugs, flowFalsePositives)
           : 'Bạn đã tìm đúng lỗi nghiêm trọng nhưng vẫn duyệt. Khách có thể bị trừ tiền sai.'
         : 'Hãy kiểm tra giá sau giảm và đường hoàn tiền khi hết hàng trước khi quyết định.',
     },
@@ -678,7 +666,7 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
   if (submission.releaseDecision === 'APPROVE_RELEASE') {
     consequence = {
       severity: 'CRITICAL',
-      timestampLabel: '20:05 — PHÒNG CSKH BÙNG NỔ KHIẾU NẠI',
+      timestampLabel: 'MÔ PHỎNG 20:05 — PHÒNG CSKH BÙNG NỔ KHIẾU NẠI',
       headline: 'Mở bán lỗi: Khách bị trừ ví oan khi hết hàng & đơn âm tiền tràn hệ thống!',
       body:
           `Chỉ 5 phút sau khi CHO MỞ BÁN lúc 20:00, lỗ hổng trừ tiền ví trước khi kiểm tồn kho (Bước 5), mã giảm giá âm tiền (Bước 3) đã gây thiệt hại trong phiên Flash-Sale. Còn ${totalExpectedDataBugs - dataBugsCaughtExact} lỗi dữ liệu chưa phân loại đúng.`,
@@ -686,22 +674,22 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
   } else if (submission.releaseDecision === null) {
     consequence = {
       severity: 'CRITICAL',
-      timestampLabel: '20:00 — HẾT GIỜ CHỐT LỆNH KIỂM THỬ',
+      timestampLabel: 'HẾT GIỜ LÀM BÀI — MỐC MỞ BÁN MÔ PHỎNG 20:00',
       headline: 'Hệ thống tự động mở bán vì QA không kịp chốt quyết định trước 20:00!',
       body: 'Do bạn không kịp bấm CHẶN MỞ BÁN trước giờ G, phiên Flash-Sale tự động chạy với cả 2 lỗ hổng thanh toán ở Bước 3 và Bước 5 khiến đội vận hành rơi vào khủng hoảng.',
     };
   } else if (flow === 100 && data === 100) {
     consequence = {
       severity: 'SUCCESS',
-      timestampLabel: '19:56 — TIN NHẮN TỪ TRƯỞNG NHÓM KỸ THUẬT',
-      headline: 'Chặn mở bán kịp thời lúc 19:56 — Ngăn chặn khủng hoảng mất tiền ví khách!',
+      timestampLabel: 'TIN NHẮN TỪ TRƯỞNG NHÓM KỸ THUẬT',
+      headline: 'Chặn mở bán kịp thời — Ngăn chặn khủng hoảng mất tiền ví khách!',
       body: `Đội Kỹ thuật đã nhận đủ báo cáo sắc bén từ bạn (${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu chuẩn xác, 0 đơn báo oan và bắt trọn 2/2 lỗ hổng thanh toán Bước 3 & Bước 5). Hệ thống được vá nóng và mở bán an toàn sau 20 phút.`,
     };
   } else {
     consequence = {
       severity: 'WARNING',
-      timestampLabel: '19:58 — PHẢN HỒI TỪ ĐỘI KỸ THUẬT',
-      headline: 'Đã chặn mở bán kịp lúc 20:00, hãy rà lại các mục chưa chính xác',
+      timestampLabel: 'PHẢN HỒI TỪ ĐỘI KỸ THUẬT',
+      headline: 'Đã chặn mở bán trước mốc 20:00. Hãy rà lại các mục chưa chính xác.',
       body: `Quyết định CHẶN MỞ BÁN của bạn đã cứu sàn khỏi mở bán lỗi ngay lập tức. Tuy nhiên, báo cáo mới chỉ ra chính xác ${dataBugsCaughtExact}/${totalExpectedDataBugs} lỗi dữ liệu và ${flowBugsCaughtExact}/${totalExpectedFlowBugs} nguyên nhân lỗi thanh toán (báo nhầm ${dataFalsePositives} đơn và ${flowFalsePositives} bước) nên đội kỹ thuật phải tốn thêm thời gian tự dò lại.`,
     };
   }
@@ -720,7 +708,10 @@ export function evaluateQaDataMission(submission: QaSubmission): QaEvaluationRes
     releaseDecision: submission.releaseDecision,
     releaseDecisionCorrect,
     bugReportNote: submission.bugReportNote,
+    flowOpened: submission.flowOpened,
     tabSwitchCount: submission.tabSwitchCount,
+    hintCount: submission.hintCount,
+    timedOut: submission.timedOut,
     aiViewed: submission.aiTriggered,
     performance: { ...points, score, data, flow, critical, criteria },
     consequence,

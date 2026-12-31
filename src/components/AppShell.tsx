@@ -19,7 +19,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Editorial Hard-News Header Bar (Decision-Only: Zero decorative badges) */}
       <header
         role="banner"
-        className="bg-night-navy text-white px-4 sm:px-6 py-2.5 border-b border-black flex items-center justify-between no-print sticky top-0 z-30"
+        className="bg-night-navy text-white px-2 min-[360px]:px-4 sm:px-6 py-2.5 border-b border-black flex items-center justify-between no-print sticky top-0 z-30"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-3.5 h-3.5 bg-accent flex-shrink-0" />

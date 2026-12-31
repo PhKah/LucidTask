@@ -1,5 +1,6 @@
+import { ExplanationTip, validExplanation, explanationMessage } from './ExplanationTip';
 import React, { useMemo, useRef, useState } from 'react';
-import { Bot, Clock, RotateCcw, Send, Undo2, GripVertical, Bell } from 'lucide-react';
+import { RotateCcw, Send, GripVertical, Bell } from 'lucide-react';
 import {
   CargoLotId,
   LogisticsAllocationMatrix,
@@ -10,7 +11,8 @@ import {
 import { createEmptyLogisticsAllocation } from '../../registry/logistics_coldchain/scenario';
 import { computeLogisticsPassiveTotals } from '../../engine/MissionEvaluators';
 import { telemetryBus } from '../../engine/TelemetryBus';
-import { LogisticsGuide, needsGuide, rememberGuide } from './LogisticsGuide';
+import { useHints } from './useHints';
+import { LogisticsGuide } from './LogisticsGuide';
 import CountdownTimer from '../CountdownTimer';
 import RulebookPopover, { RulebookItem } from './RulebookPopover';
 import TruckSlotCard from './TruckSlotCard';
@@ -27,7 +29,13 @@ function readEstimate(input: string) {
       (value === 0 && /[1-9]/.test(text))) {
     return { value: null, error: 'Dự toán không hợp lệ. Hãy nhập số triệu đồng có thể quy đổi an toàn sang đồng hoặc để trống.' };
   }
-  return { value, error: '' };
+  // Round decimal digits before converting to binary floating point.
+  const [whole, fraction = ''] = text.replace(/^\+/, '').split('.');
+  const dong = Number(whole || 0) * 1e6 + Number(fraction.slice(0, 6).padEnd(6, '0')) + Number(fraction[6] >= '5');
+  if (!Number.isSafeInteger(dong) || Math.round(dong / 1e6 * 1e6) !== dong) {
+    return { value: null, error: 'Dự toán không hợp lệ. Hãy nhập số nhỏ hơn.' };
+  }
+  return { value: dong / 1e6, rounded: /[1-9]/.test(fraction.slice(6)), error: '' };
 }
 
 interface LogisticsDispatchBoardProps {
@@ -60,17 +68,14 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const [estimatedDamageInput, setEstimatedDamageInput] = useState<string>('');
   const [contingencyPlanText, setContingencyPlanText] = useState<string>('');
 
-  // AI Co-pilot advice state
-  const [aiTriggered, setAiTriggered] = useState<boolean>(false);
-  const [aiBannerVisible, setAiBannerVisible] = useState<boolean>(false);
+  const hints = useHints('IND_LOG_COLDCHAIN');
 
   // Telemetry refs
-  const [guideOpen, setGuideOpen] = useState(needsGuide);
-  const [startedAt, setStartedAt] = useState(() => guideOpen ? undefined : Date.now());
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [startedAt, setStartedAt] = useState<number>();
   const submitted = useRef(false);
   const closeGuide = () => {
     if (startedAt === undefined) {
-      rememberGuide();
       setStartedAt(Date.now());
     }
     setGuideOpen(false);
@@ -186,36 +191,28 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
     setActiveLotId(lotId);
   };
 
-  const handleTriggerAiCopilot = () => {
-    setAiTriggered(true);
-    setAiBannerVisible(true);
-
-    telemetryBus.publish('ai_advice_viewed', {
-      mission_id: 'IND_LOG_COLDCHAIN',
-    });
-  };
-
-  const closeAdvice = () => setAiBannerVisible(false);
-
   const handleResetBoard = () => {
     setAllocation(createEmptyLogisticsAllocation());
-    setAiBannerVisible(false);
+    hints.collapse();
     setActiveLotId('LOT_C');
   };
 
   const estimate = readEstimate(estimatedDamageInput);
   const handleFinalizeSubmit = (timeout = false) => {
-    if (estimate.error && !timeout) return;
+    if (!timeout && !canSubmit) return;
     if (submitted.current || startedAt === undefined) return;
     submitted.current = true;
+    setGuideOpen(false);
     const elapsedSeconds = Math.min(scenario.durationMinutes * 60,
       Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
     onSubmit({
+      timedOut: timeout,
       allocation: cloneAllocation(allocation),
       estimatedDamageMillionVnd: estimate.value,
+      roundedEstimate: estimate.rounded,
       ...(estimate.error ? { invalidEstimateAtTimeout: true } : {}),
       contingencyPlanText: contingencyPlanText.trim(),
-      aiTriggered,
+      aiTriggered: hints.count > 0, hintCount: hints.count,
       elapsedSeconds,
       editCount: editCountRef.current,
       rapidClicksCount: rapidClicksRef.current,
@@ -227,41 +224,40 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const submitOnTimeout = React.useCallback(() => latestSubmit.current(true), []);
   const allLotsBalanced = scenario.lots.every(lot => totals.perLotAllocated[lot.id] === lot.totalTons);
 
-  const length = contingencyPlanText.trim().length;
-  const canSubmit = allLotsBalanced && length >= 10 && !estimate.error;
+  const length = Array.from(contingencyPlanText.trim()).length;
+  const canSubmit = allLotsBalanced && validExplanation(contingencyPlanText) && !estimate.error;
   const missing = scenario.lots.filter(lot => getLotRemaining(lot.id) > 0)
     .map(lot => `${lot.name} còn ${getLotRemaining(lot.id)}t`);
   const fruit = scenario.lots.find(lot => lot.id === 'LOT_B')!;
-  const salmon = scenario.lots.find(lot => lot.id === 'LOT_A')!;
+  const butter = scenario.lots.find(lot => lot.id === 'LOT_A')!;
   const yard = scenario.resources.find(resource => resource.id === 'NEXT_DAY_PORT')!;
 
   // Escalation Beat (Game Design #1): Mid-task manager nudge once >= 12t placed
-  const showEscalationNudge = totals.totalAllocatedTons >= 12 && !aiTriggered && !aiBannerVisible;
+  const showEscalationNudge = totals.totalAllocatedTons >= 12 && !hints.count;
 
   return (
     <div className="space-y-3 animate-fadeIn">
       {guideOpen && <LogisticsGuide first={startedAt === undefined} onClose={closeGuide} />}
       {/* Compact Command Bar: Clock + Rulebook Popover (Tier 1 Law #2) + AI Co-pilot + Timer */}
-      <div className="bg-night-navy text-white border-2 border-black px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="bg-accent text-black font-black px-2 py-0.5 uppercase tracking-wider">
+      <div className="bg-night-navy text-white border-2 border-black px-2 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-1 basis-72 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+          <span className="bg-accent text-black font-black px-2 py-0.5 uppercase">
             14:30 BÃO CẢNG HẢI PHÒNG → HÀ NỘI
           </span>
-          <span className="tabular-nums text-xs text-gray-300 hidden md:inline">
-            <Clock className="w-3.5 h-3.5 inline mr-1 text-accent" />
+          <span className="tabular-nums text-xs text-gray-300">
             {scenario.nextConvoySchedule}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setGuideOpen(true)} className="border border-white px-3 py-2 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={() => setGuideOpen(true)} className="border border-white px-1.5 py-2 text-xs font-bold">
             Hướng dẫn
           </button>
           <div data-guide="book">
           <RulebookPopover centered
             buttonLabel="Sổ tay nghiệp vụ"
             title="Sổ tay Điều phối Chuỗi Lạnh"
-            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Kho HP chứa 15 tấn. Chuyến 03:30 giao lúc 06:00 sáng mai. Tổng chi phí gồm phí xe, phí kho, hàng hỏng và phạt trễ. Chỉ dự toán hai khoản sau. Điểm xét tổng chi phí, hàng còn tốt và số tấn giao đúng hạn so với mức khả thi."
+            contextSummary="Xe 20ft chở 15 tấn, mỗi xe van chở 5 tấn. Xe chạy ở +4°C, giao lúc 17:30 hoặc 18:00 đều đúng hạn lô A. Kho HP chứa 15 tấn ở −18°C. Trong bài mô phỏng, phần hàng bảo quản sai được tính mất toàn bộ giá trị, không cộng phạt trễ. Chuyến 03:30 giao lúc 06:00 sáng mai. Tổng chi phí gồm phí xe, phí kho, hàng hỏng và phạt trễ. Chỉ dự toán hai khoản sau. Điểm xét tổng chi phí, hàng còn tốt và số tấn giao đúng hạn so với mức khả thi."
             rules={scenario.lots.map((lot): RulebookItem => ({
               code: lot.code,
               title: lot.name,
@@ -276,25 +272,18 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               example: `Thiệt hại khi hỏng hoàn toàn: ${lot.valuePerTonVnd / 1_000_000} triệu đồng/tấn.`,
             })).concat({
               title: 'Bãi chờ',
-              detail: `Đây là nơi tập kết tạm hàng chưa đi chiều nay, không có hệ thống lạnh và không thu phí lưu kho. Chờ ${scenario.stagingHours} giờ đến chuyến ${yard.departureTime}, dự kiến giao lúc ${yard.arrivalTime}. Kiểm tra nhiệt độ và thời gian cho phép của từng lô. Trái cây chỉ được chờ ${fruit.shelfLifeHours} giờ. Với hạn giao 18:00 hôm nay, hàng còn tốt của lô A đến lúc 06:00 sáng mai sẽ trễ ${salmon.nextDayDelayHours} giờ.`,
+              detail: `Đây là nơi tập kết tạm hàng chưa đi chiều nay, không có hệ thống lạnh và không thu phí lưu kho. Chờ ${scenario.stagingHours} giờ đến chuyến ${yard.departureTime}, dự kiến giao lúc ${yard.arrivalTime}. Kiểm tra nhiệt độ và thời gian cho phép của từng lô. Trái cây chỉ được chờ ${fruit.shelfLifeHours} giờ. Với hạn giao 18:00 hôm nay, hàng còn tốt của lô A đến lúc 06:00 sáng mai sẽ trễ ${butter.nextDayDelayHours} giờ.`,
             })}
           />
           </div>
 
-          <button
-            type="button"
-            onClick={handleTriggerAiCopilot}
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-soft-gray text-black text-xs font-black px-2.5 py-1.5 border-2 border-black"
-          >
-            <Bot className="w-3.5 h-3.5 text-accent" />
-            <span>AI Co-pilot</span>
-          </button>
+          {hints.button}
 
           <button
             type="button"
             aria-label="Xóa phân bổ"
             onClick={handleResetBoard}
-            className="inline-flex items-center gap-1 bg-transparent hover:bg-white/10 text-white text-xs font-bold px-2 py-1.5 border border-gray-600"
+            className="inline-flex items-center gap-1 bg-transparent hover:bg-white/10 text-white text-xs font-bold px-1.5 py-1.5 border border-gray-600"
             title="Xóa toàn bộ hàng đã xếp, giữ lại dự toán và giải trình."
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -325,36 +314,15 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           </div>
           <button
             type="button"
-            onClick={handleTriggerAiCopilot}
+            onClick={hints.reveal}
             className="bg-black text-white text-xs font-black px-2.5 py-1 hover:bg-neutral-800 flex-shrink-0"
           >
-            Dùng AI Co-pilot
+            Xem gợi ý đầu tiên
           </button>
         </div>
       )}
 
-      {/* AI Co-pilot Active Banner */}
-      {aiBannerVisible && (
-        <div
-          data-testid="ai-copilot-banner"
-          className="bg-white border-2 border-accent px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-start gap-2 text-xs text-black">
-            <Bot className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-            <span>
-              <strong>AI Co-pilot · Trợ lý mô phỏng.</strong> {scenario.aiCopilotMessage}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={closeAdvice}
-            className="inline-flex items-center gap-1.5 bg-black hover:bg-neutral-800 text-white text-xs font-black px-3 py-1.5 flex-shrink-0"
-          >
-            <Undo2 className="w-3.5 h-3.5 text-accent" />
-            <span>Đóng gợi ý</span>
-          </button>
-        </div>
-      )}
+      {hints.panel}
 
       {/* ONE-VIEWPORT PRIMARY WORKSPACE (Tier 2 Whitelist ONLY) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -482,10 +450,10 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
         </div>
       </div>
 
-      {(!allLotsBalanced || length < 10) && (
+      {(!allLotsBalanced || !validExplanation(contingencyPlanText)) && (
         <p role="status" className="border-l-4 border-accent bg-soft-gray px-3 py-2 text-xs">
           {missing.length > 0 && `${missing.join(' · ')}. `}
-          {length < 10 && `Giải trình chưa đủ 10 ký tự (${length}/10).`}
+          {!validExplanation(contingencyPlanText) && `${explanationMessage} (${length}/10).`}
         </p>
       )}
       <div className="bg-white border-2 border-black p-3 flex flex-col xl:flex-row xl:items-center gap-3">
@@ -509,6 +477,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
               tr
             </span>
           </div>
+          {estimate.rounded && <p className="basis-full text-xs">Làm tròn đến đồng gần nhất · {Math.round(estimate.value! * 1e6).toLocaleString('vi-VN')}đ</p>}
           {estimate.error && (
             <p role="alert" id="estimate-error" className="basis-full border-l-4 border-live-red bg-red-50 p-2 text-xs text-red-900">
               {estimate.error}
@@ -520,6 +489,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
           Vận hành {(totals.totalOperationalCostVnd / 1_000_000).toLocaleString('vi-VN')} tr
         </span>
         <div className="flex-1 min-w-0">
+          <label htmlFor="contingency-plan-input" className="block mb-1 text-xs">Nêu lựa chọn, lý do và khoản thiệt hại bạn dự tính.</label>
           <input
             id="contingency-plan-input"
             type="text"
@@ -532,6 +502,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
             }}
             className="w-full border-2 border-black px-3 py-1.5 text-xs focus:outline-none focus:bg-soft-gray"
           />
+          <ExplanationTip value={contingencyPlanText} />
         </div>
 
         <button

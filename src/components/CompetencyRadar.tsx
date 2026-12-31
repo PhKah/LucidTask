@@ -1,5 +1,5 @@
 import { IndustryRegistry } from '../registry';
-import { activities, guidance, interestLabels, levels } from '../engine/ScoringEngine';
+import { activities, guidance, interestLabels, levels, skillLabel } from '../engine/ScoringEngine';
 import { CompetencyProfile, Experience } from '../types/state';
 import { MissionId } from '../types/mission';
 
@@ -14,16 +14,18 @@ function Evidence({ row }: { row: Experience }) {
     {row.observations.map(item => {
       const answer = row.answers[item.activity];
       return <section key={item.activity} className="border-t border-hairline pt-3 page-break-inside-avoid space-y-1">
-        <h4 className="font-bold">{activities[item.activity].label}</h4>
+        <h4 className="font-bold">{skillLabel(item.activity)}</h4>
         <div className="flex flex-wrap gap-2 text-xs font-bold">
           <span className="bg-soft-gray p-1">{levels[item.level]}</span>
+          {activities[item.activity].skill && <span className="p-1">Sở thích · {activities[item.activity].label}</span>}
           <span className={answer === 'EXCITED' ? 'bg-accent p-1' : 'p-1'}>{answer ? interestLabels[answer] : 'Chưa phản hồi'}</span>
         </div>
         <p>{item.fact}</p>
+        {item.activity === 'cost' && row.evidence.map(line => <p key={line}>{line}</p>)}
         <p className="text-neutral-700">{guidance(item, answer)}</p>
       </section>;
     })}
-    {row.evidence.map(line => <p key={line}>{line}</p>)}
+    {row.id !== 'IND_LOG_COLDCHAIN' && row.evidence.map(line => <p key={line}>{line}</p>)}
     <p>{row.advice}</p>
   </article>;
 }
@@ -35,9 +37,9 @@ interface Props {
 }
 
 export default function CompetencyRadar({profile, recommendedNextMission: next, onStartRecommendedMission}: Props) {
-  const liked = profile.experiences.flatMap(row => row.observations.filter(o => row.answers[o.activity] === 'EXCITED'));
+  const liked = profile.experiences.flatMap(row => row.observations.filter(o => o.level !== 'unknown' && row.answers[o.activity] === 'EXCITED'));
   const names = (strong: boolean) => liked.filter(item => (item.level === 'strong') === strong)
-    .map(item => activities[item.activity].label).join(' · ');
+    .map(item => skillLabel(item.activity)).join(' · ');
   return <section className="card-hairline space-y-4 text-sm leading-relaxed">
     <p className="font-bold">Đã trải nghiệm {profile.experiences.length}/{profile.total} nhiệm vụ</p>
     <h2 className="text-xl font-black">Năng lực thể hiện trong trải nghiệm</h2>

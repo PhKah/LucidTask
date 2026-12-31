@@ -122,7 +122,9 @@ it('handles missing programme focus, missing evidence, neutral answers, and chan
   const a = add(L,undefined,{load:like,storage:'UNSURE',cost:no});
   const b = add(L,a,{load:like,storage:'UNSURE'});
   expect(a.average).toBe(b.average);
-  expect(rank(a).map(x=>x.rank)).toEqual(rank(b).map(x=>x.rank));
+  const costRank = (profile: CompetencyProfile) => rank(profile).find(x => x.program.activity === 'cost')!.rank;
+  expect(costRank(a)).toBeGreaterThan(costRank(b));
+  expect(rank(a)[4]?.program.activity).toBe('cost');
   expect(rank(b)[1].reason).toContain('Bình thường');
   expect(rank(b)[2].reason).toContain('Chưa phản hồi');
   const [row] = a.experiences;

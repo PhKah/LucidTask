@@ -11,7 +11,7 @@ beforeEach(() => {
   localStorage.setItem('lucidtask.logistics.guide.v1', 'seen');
 });
 
-describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Limit Alert & AI Trap 1B)', () => {
+describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Limit Alert & reference plan)', () => {
   it('completes full flow: Briefing -> Rulebook Popover -> advice -> close -> Click-to-Assign 42t -> Debrief (72M) -> Blind Matching (IT-BLIND-01) -> A4 Report', () => {
     render(<App />);
 
@@ -19,6 +19,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.click(screen.getByRole('button', { name: /VÀO BẢNG ĐIỀU PHỐI LOGISTICS/i }));
     expect(screen.getByText(/Điều Phối Chuỗi Cung Ứng Lạnh/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
 
     // 2. Verify Rulebook is secondary behind Popover (Tier 1 Law #2)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -27,7 +28,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // 3. Trigger AI Co-pilot Trap 1B (clean capacities 15/15t & 5/5t, hidden 2t fruit on port!)
+    // 3. Open the first hint without changing the allocation.
     fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
     expect(screen.getByTestId('ai-copilot-banner')).toBeInTheDocument();
     expect(screen.getByTestId('slot-tonnage-TRUCK_20FT')).toHaveTextContent('0/15t');
@@ -48,7 +49,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
 
     fireEvent.click(screen.getByRole('button', { name: /Sổ tay nghiệp vụ/i }));
     const handbook = screen.getByRole('dialog');
-    for (const amount of [250, 80, 120]) {
+    for (const amount of [200, 80, 120]) {
       expect(handbook).toHaveTextContent(`${amount} triệu đồng/tấn`);
     }
     expect(handbook).toHaveTextContent('3 triệu đồng/tấn/giờ');
@@ -87,18 +88,18 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     fireEvent.change(screen.getByLabelText(/Lý do chọn phương án đánh đổi/i), {
       target: {
         value:
-          'Bác bỏ AI để lại trái cây hỏng 160tr. Cứu đủ 14t trái cây, giữ 2t cá hồi chịu phạt 72tr.',
+          'Bác bỏ AI để lại trái cây hỏng 160tr. Cứu đủ 14t trái cây, giữ 2t bơ sữa chịu phạt 72tr.',
       },
     });
     fireEvent.click(screen.getByRole('button', { name: /CHỐT LỆNH ĐIỀU PHỐI/i }));
 
     // 7. Debrief Verification (Real-World Consequence + 8-Hour Labor Reflection)
     expect(screen.getByTestId('consequence-dispatch-card')).toHaveTextContent(
-      /Cứu trọn 14 tấn Trái cây & Giảm thiệt hại tối đa/i
+      /Bạn đã giảm 88 triệu đồng thiệt hại và tiết kiệm tổng cộng 85 triệu đồng/i
     );
     expect(screen.getByTestId('logistics-performance')).toHaveTextContent('100 / 100');
     expect(screen.getByText(/Giao đúng hạn 40\/42 tấn/)).toHaveTextContent('95,2%');
-    expect(screen.getByText(/cải thiện kết quả so với AI/i)).toBeInTheDocument();
+    expect(screen.getByText(/cải thiện kết quả so với phương án tham khảo/i)).toBeInTheDocument();
     expect(screen.getAllByText(/72\.000\.000đ/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Tổng chi phí 106\.500\.000đ/)).toHaveLength(2);
     expect(screen.getByText(/Khớp chuẩn!/i)).toBeInTheDocument();
@@ -142,6 +143,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
 
     fireEvent.click(screen.getByRole('button', { name: /VÀO BẢNG ĐIỀU PHỐI LOGISTICS/i }));
     fireEvent.click(screen.getByRole('button', { name: /VÀO BÀN LÀM VIỆC NGAY/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
 
     // Trigger advice then click Xóa phân bổ -> closes the banner
     fireEvent.click(screen.getByRole('button', { name: /AI Co-pilot/i }));
@@ -149,7 +151,7 @@ describe('E2E Integration: Logistics v2.1 SVG Board (Click-to-Assign, Instant Li
     expect(screen.queryByTestId('ai-copilot-banner')).not.toBeInTheDocument();
 
     for (const [lot, slot, temperature] of [
-      ['LOT_A', 'NEXT_DAY_PORT', '0°C đến +4°C'],
+      ['LOT_A', 'NEXT_DAY_PORT', 'mát +2°C đến +4°C hoặc đông −25°C đến −10°C'],
       ['LOT_C', 'VAN_1', '-18°C trở xuống'],
     ]) {
       fireEvent.click(screen.getByTestId(`cargo-lot-${lot}`));
@@ -194,26 +196,27 @@ it('shows edited AI losses for every lot even with overloaded storage', () => {
   allocation.LOT_C.COLD_STORAGE_HP = 9;
   allocation.LOT_C.TRUCK_20FT = 1;
   const evaluation = evaluateLogisticsMission({
-    allocation, estimatedDamageMillionVnd: 1030, contingencyPlanText: 'Điều chỉnh phân bổ',
+    allocation, estimatedDamageMillionVnd: 930, contingencyPlanText: 'Điều chỉnh phân bổ',
     aiTriggered: true, elapsedSeconds: 120, editCount: 8, rapidClicksCount: 0,
   });
   expect(evaluation.performance.aiOutcome).toBe('INSUFFICIENT');
   render(<MissionDebrief evaluation={evaluation} onProceedToMatching={() => {}} onRetryMission={() => {}} />);
-  expect(screen.getByText(/chưa thể so sánh hiệu quả với AI/)).toBeInTheDocument();
+  expect(screen.getByText(/chưa thể so sánh hiệu quả với phương án tham khảo/)).toBeInTheDocument();
   expect(screen.getByText('Không hợp lệ')).toBeInTheDocument();
   const report = screen.getByTestId('consequence-dispatch-card');
-  expect(report).toHaveTextContent('Cá hồi tươi hỏng 2 tấn');
-  expect(report).toHaveTextContent('500 triệu đồng');
+  expect(report).toHaveTextContent('Bơ sữa nhập khẩu hỏng 2 tấn');
+  expect(report).toHaveTextContent('400 triệu đồng');
   expect(report).toHaveTextContent('Trái cây nhiệt đới hỏng 2 tấn');
   expect(report).toHaveTextContent('Thủy sản đông sâu hỏng 1 tấn');
   expect(report).toHaveTextContent('252 triệu đồng');
-  expect(report).toHaveTextContent('1032 triệu đồng');
-  expect(screen.getByText('1.032.000.000đ')).toBeInTheDocument();
-  expect(screen.getByText(/Thấp hơn thực tế 2.000.000đ/)).toBeInTheDocument();
+  expect(report).toHaveTextContent('932 triệu đồng');
+  expect(screen.getByText('932.000.000đ')).toBeInTheDocument();
+  expect(screen.queryByText(/hơn thực tế|Khớp chuẩn/i)).toBeNull();
+  expect(screen.getByText(/Chưa đủ dữ liệu hợp lệ để đối chiếu dự toán/)).toHaveTextContent('42/42 tấn');
   expect(screen.getByRole('row', { name: /Xe tải lạnh 20ft/ })).toHaveTextContent(/Đúng tải.*Thủy sản đông sâu hỏng/);
   expect(screen.getByRole('row', { name: /Kho lạnh Hải Phòng/ })).toHaveTextContent(/16 tấn.*QUÁ TẢI/);
   expect(screen.queryByText(/PHẢN BIỆN ĐỘC LẬP XUẤT SẮC/i)).not.toBeInTheDocument();
-  expect(screen.getAllByText(/Đề xuất AI.*160 triệu.*1032 triệu/)).toHaveLength(1);
+  expect(screen.getAllByText(/Phương án tham khảo.*160 triệu.*932 triệu/)).toHaveLength(1);
 });
 
 it('audits the latest partial allocation on timeout without an official score', () => {
@@ -221,6 +224,7 @@ it('audits the latest partial allocation on timeout without an official score', 
   try {
     const submit = vi.fn();
     render(<LogisticsDispatchBoard scenario={LOGISTICS_COLDCHAIN_SCENARIO} onSubmit={submit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
     act(() => vi.advanceTimersByTime(599500));
     fireEvent.click(screen.getByRole('button', { name: '+1t' }));
     fireEvent.click(screen.getByTestId('truck-slot-COLD_STORAGE_HP'));
@@ -243,9 +247,9 @@ it('keeps short AI feedback factual and detailed figures in criterion four', () 
   const worse = structuredClone(LOGISTICS_COLDCHAIN_SCENARIO.aiCopilotTrapAllocation);
   Object.assign(worse.LOT_A, { TRUCK_20FT: 12, COLD_STORAGE_HP: 1, NEXT_DAY_PORT: 2 });
   for (const [allocation, aiTriggered, expected] of [
-    [optimalAllocation, false, /Chưa xem gợi ý AI/],
+    [optimalAllocation, false, /Chưa có dữ liệu về số gợi ý/],
     [optimalAllocation, true, /cải thiện kết quả/],
-    [swapped, true, /tương đương phương án tham chiếu/],
+    [swapped, true, /tương đương phương án tham khảo/],
     [mixed, true, /Phương án khác và có sự đánh đổi/],
     [worse, true, /kém hiệu quả hơn/],
   ] as const) {
@@ -255,7 +259,7 @@ it('keeps short AI feedback factual and detailed figures in criterion four', () 
     });
     const page = render(<MissionDebrief evaluation={evaluation} onProceedToMatching={() => {}} onRetryMission={() => {}} />);
     expect(screen.getByText(expected)).toBeInTheDocument();
-    if (aiTriggered) expect(screen.getAllByText(evaluation.performance.aiComparison)).toHaveLength(1);
+    expect(screen.getAllByText(evaluation.performance.aiComparison)).toHaveLength(1);
     page.unmount();
   }
 });

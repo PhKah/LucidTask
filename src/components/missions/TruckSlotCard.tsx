@@ -109,13 +109,13 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
   );
   const tempViolationLabel = incompatible.length
     ? 'SAI NHIỆT ĐỘ: ' + incompatible.map(lot =>
-        `${lot.name} cần ${lot.tempRequirementLabel}, hàng sẽ hỏng!`
+        `${lot.name} cần ${lot.tempRequirementLabel}, phần này được tính hỏng!`
       ).join(' ')
     : null;
 
   const { stagingHours, lots } = LOGISTICS_COLDCHAIN_SCENARIO;
   const timeRisk = resource.category === 'NEXT_DAY_STAGING' && lots.some(lot =>
-    lot.shelfLifeHours < stagingHours && assignedLots.some(item => item.lotId === lot.id && item.tons > 0)
+    lot.shelfLifeHours !== undefined && lot.shelfLifeHours < stagingHours && assignedLots.some(item => item.lotId === lot.id && item.tons > 0)
   );
   const hasViolation = isOverloaded || Boolean(tempViolationLabel);
 
@@ -202,6 +202,9 @@ export const TruckSlotCard: React.FC<TruckSlotCardProps> = ({
             </div>
             <div className="text-xs tabular-nums text-muted-gray">
               {resource.departureTime} • {resource.tempRangeLabel}
+              {resource.category !== 'NEXT_DAY_STAGING' && (
+                <span className="block font-bold text-black">Đang vận hành {resource.category === 'COLD_STORAGE' ? '−18°C' : '+4°C'}</span>
+              )}
               {resource.fixedCostVnd > 0 && ` • ${(resource.fixedCostVnd / 1_000_000).toLocaleString('vi-VN')} tr/xe`}
               {resource.costPerTonVnd > 0 && ` • ${(resource.costPerTonVnd / 1_000_000).toLocaleString('vi-VN')} tr/tấn`}
             </div>

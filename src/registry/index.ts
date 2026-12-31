@@ -31,7 +31,7 @@ export const registry: Record<MissionId, MissionIndustryModule> = {
     keyHighlights: [
       'Phân bổ hàng lên xe, vào kho hoặc bãi chờ và kiểm tra cảnh báo',
       'Bài toán đánh đổi thiệt hại tài chính (giữa tiền phạt trễ SLA và nguy cơ hỏng hàng qua đêm)',
-      'Gợi ý mô phỏng AI Co-pilot & Bản giải trình gửi Giám đốc Vận hành',
+      'Ba gợi ý có sẵn từ AI Co-pilot & Bản giải trình gửi Giám đốc Vận hành',
     ],
     scenario: LOGISTICS_COLDCHAIN_SCENARIO,
     programs: logPrograms as unknown as EducationalProgram[],
@@ -44,9 +44,9 @@ export const registry: Record<MissionId, MissionIndustryModule> = {
     headline: qaIndustry.headline,
     durationLabel: '10–15 phút',
     keyHighlights: [
-      'Săn lỗi trực tiếp trên Bảng 15 đơn hàng (sai ngày, giá âm, sai tổng, trùng khách, thiếu SĐT)',
+      'Săn lỗi trực tiếp trên Bảng 15 đơn hàng (sai ngày, giá âm, sai tổng, trùng khách, lỗi SĐT hoặc địa chỉ)',
       'Kiểm thử Sơ đồ Luồng Thanh toán 100% bằng Tiếng Việt — 0 dòng code',
-      'Gợi ý mô phỏng AI Auto-QA & Quyết định Chặn/Duyệt Release 20:00',
+      'Ba gợi ý có sẵn từ AI Co-pilot & Quyết định Chặn/Duyệt Release 20:00',
     ],
     scenario: QA_DATA_CLEANING_SCENARIO,
     programs: qaPrograms as unknown as EducationalProgram[],

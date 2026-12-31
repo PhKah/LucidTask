@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+
+beforeEach(() => sessionStorage.removeItem('lucidtask.careerSession.v1'));
 
 // Mock canvas-confetti
 vi.mock('canvas-confetti', () => ({

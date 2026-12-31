@@ -39,7 +39,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
               <span>{scenario.durationMinutes} PHÚT</span>
             </span>
             <span className="bg-night-navy text-white px-2.5 py-1">
-              GIỜ HIỆN TẠI: {scenario.currentClock}
+              GIỜ MÔ PHỎNG: {scenario.currentClock}
             </span>
           </div>
         </div>
@@ -62,6 +62,9 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
             <span>Tình Huống Sự Cố Khẩn Cấp</span>
           </div>
           <p className="text-sm text-neutral-900 leading-relaxed">{scenario.contextStory}</p>
+          <p className="text-sm">Gửi thủ công cần giải trình ít nhất 10 ký tự và có chữ cái. Hết giờ, hệ thống tự nộp cả khi chưa viết xong. {isLogistics
+            ? 'Chỉ công nhận khi phân bổ đủ hàng và không quá tải.'
+            : 'Nếu đã chọn quyết định, bài vẫn được chấm dù chưa mở sơ đồ. Chưa quyết định thì chưa có điểm.'}</p>
           <p className="text-sm font-bold">Trợ lý AI mô phỏng chỉ đưa ra gợi ý có sẵn. Bạn tự kiểm tra và {isLogistics ? 'xếp từng lô hàng.' : 'đánh dấu lỗi rồi quyết định có mở bán hay không.'}</p>
         </div>
 
@@ -93,7 +96,7 @@ export const MissionBriefing: React.FC<MissionBriefingProps> = ({
             <p className="leading-relaxed">
               {isLogistics
                 ? 'Xem khối lượng và nhiệt độ trên thẻ lô hàng. Sổ tay nghiệp vụ ở đầu bảng có thời hạn và mức thiệt hại. Kiểm tra cảnh báo tại xe, kho và bãi chờ trước khi chốt lệnh ở cuối bảng.'
-                : 'Hoàn toàn KHÔNG yêu cầu biết lập trình hay gõ code. Mọi quy chuẩn dữ liệu (4 dòng) đều ghim sẵn ở Cột Trái và Sơ đồ Luồng Thanh Toán được viết 100% bằng tiếng Việt đời thường.'}
+                : 'Không cần biết lập trình. Mở cả hai bảng trước khi gửi. Dùng cùng một nhãn cho số điện thoại sai và địa chỉ bị bỏ trống.'}
             </p>
             <div className="pt-1.5 mt-1.5 border-t border-amber-300 text-xs text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
               {isLogistics ? (

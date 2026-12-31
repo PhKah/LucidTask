@@ -11,7 +11,7 @@ describe('ScoringEngine Unified Profile Builder Suite (v2.0)', () => {
         LOT_C: { TRUCK_20FT: 0, VAN_1: 0, VAN_2: 0, VAN_3: 0, COLD_STORAGE_HP: 10, NEXT_DAY_PORT: 0 },
       },
       estimatedDamageMillionVnd: 72,
-      contingencyPlanText: 'Cứu 14t trái cây tránh hỏng 160tr, chấp nhận phạt SLA 72tr 2t cá hồi.',
+      contingencyPlanText: 'Cứu 14t trái cây tránh hỏng 160tr, chấp nhận phạt SLA 72tr 2t bơ sữa.',
       aiTriggered: false,
       elapsedSeconds: 300,
       editCount: 12,
