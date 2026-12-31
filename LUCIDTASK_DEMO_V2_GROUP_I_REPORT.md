@@ -181,7 +181,7 @@ Các phép duyệt kiểm tra những không gian đầu vào khác nhau, không
 | `npm.cmd run build` | Đạt, Vite xử lý 2.257 mô-đun |
 | `git diff --check` | Mã thoát 0, cảnh báo chuyển LF sang CRLF của Git trên Windows |
 
-Coverage V8 theo cấu hình hiện có chỉ đo `src/engine/MissionEvaluators.ts` và `src/engine/TelemetryBus.ts`. Không suy rộng sang toàn dự án. Riêng MissionEvaluators đạt 100% câu lệnh, hàm và dòng, 97,89% nhánh. ScoringEngine, lưu phiên và giao diện có kiểm thử hành vi nhưng nằm ngoài mẫu đo này.
+Coverage V8 theo cấu hình hiện có bao gồm `MissionEvaluators.ts`, `ScoringEngine.ts` và `TelemetryBus.ts` theo cấu hình và coverage-final.json. Không suy rộng sang toàn dự án. Riêng MissionEvaluators đạt 100% câu lệnh, hàm và dòng, 97,89% nhánh. Lưu phiên và giao diện có kiểm thử hành vi nhưng nằm ngoài mẫu đo này.
 
 | Chỉ số | Trước | Sau |
 |---|---:|---:|

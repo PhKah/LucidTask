@@ -1,4 +1,4 @@
-import { ExplanationTip } from './ExplanationTip';
+import { ExplanationTip, validExplanation, explanationMessage } from './ExplanationTip';
 import React, { useMemo, useRef, useState } from 'react';
 import { RotateCcw, Send, GripVertical, Bell } from 'lucide-react';
 import {
@@ -199,7 +199,7 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
 
   const estimate = readEstimate(estimatedDamageInput);
   const handleFinalizeSubmit = (timeout = false) => {
-    if (estimate.error && !timeout) return;
+    if (!timeout && !canSubmit) return;
     if (submitted.current || startedAt === undefined) return;
     submitted.current = true;
     setGuideOpen(false);
@@ -224,8 +224,8 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
   const submitOnTimeout = React.useCallback(() => latestSubmit.current(true), []);
   const allLotsBalanced = scenario.lots.every(lot => totals.perLotAllocated[lot.id] === lot.totalTons);
 
-  const length = contingencyPlanText.trim().length;
-  const canSubmit = allLotsBalanced && length >= 10 && !estimate.error;
+  const length = Array.from(contingencyPlanText.trim()).length;
+  const canSubmit = allLotsBalanced && validExplanation(contingencyPlanText) && !estimate.error;
   const missing = scenario.lots.filter(lot => getLotRemaining(lot.id) > 0)
     .map(lot => `${lot.name} còn ${getLotRemaining(lot.id)}t`);
   const fruit = scenario.lots.find(lot => lot.id === 'LOT_B')!;
@@ -450,10 +450,10 @@ export const LogisticsDispatchBoard: React.FC<LogisticsDispatchBoardProps> = ({
         </div>
       </div>
 
-      {(!allLotsBalanced || length < 10) && (
+      {(!allLotsBalanced || !validExplanation(contingencyPlanText)) && (
         <p role="status" className="border-l-4 border-accent bg-soft-gray px-3 py-2 text-xs">
           {missing.length > 0 && `${missing.join(' · ')}. `}
-          {length < 10 && `Giải trình chưa đủ 10 ký tự (${length}/10).`}
+          {!validExplanation(contingencyPlanText) && `${explanationMessage} (${length}/10).`}
         </p>
       )}
       <div className="bg-white border-2 border-black p-3 flex flex-col xl:flex-row xl:items-center gap-3">

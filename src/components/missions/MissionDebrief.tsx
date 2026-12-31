@@ -32,6 +32,8 @@ interface MissionDebriefProps {
   onRetryMission: () => void;
 }
 
+import { validExplanation } from './ExplanationTip';
+
 const formatVnd = (amount: number): string =>
   `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
 
@@ -105,7 +107,7 @@ const LogisticsAuditDetails: React.FC<{ ev: LogisticsEvaluationResult }> = ({ ev
           {formatVnd(ev.totalFinancialDamageVnd)}
         </div>
         <div className="text-xs text-muted-gray mt-1">
-          Phạt giao trễ: {formatVnd(ev.slaPenaltyVnd)} • Hỏng hàng: {formatVnd(ev.spoilageDamageVnd)}
+          Tổng chi phí gồm vận hành và thiệt hại. Phạt giao trễ: {formatVnd(ev.slaPenaltyVnd)} • Hỏng hàng: {formatVnd(ev.spoilageDamageVnd)}
         </div>
         {ev.lotAudits.map(lot => (
           <div key={lot.id} className="text-xs mt-1">
@@ -415,7 +417,7 @@ export const MissionDebrief: React.FC<MissionDebriefProps> = ({
   const explanation = (isLogistics ? evaluation.contingencyPlanText : evaluation.bugReportNote)?.trim();
   const mode = !evaluation.timedOut ? 'Nộp thủ công'
     : !explanation ? 'Tự động nộp · Chưa có giải trình khi hết giờ'
-    : explanation.length < 10 ? 'Tự động nộp · Giải trình chưa hoàn thành khi hết giờ (dưới 10 ký tự)'
+    : !validExplanation(explanation) ? 'Tự động nộp · Giải trình chưa hoàn thành khi hết giờ'
     : 'Tự động nộp khi hết giờ · Đã có giải trình';
 
   const consequenceStyle =

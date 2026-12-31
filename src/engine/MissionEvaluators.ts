@@ -22,7 +22,7 @@ const clamp = (value: number, min = 0, max = 100): number =>
 const formatMillion = (vnd: number): string => {
   if (!vnd) return '0';
   const m = vnd / 1_000_000;
-  return Number.isInteger(m) ? `${m} triệu` : `${m.toFixed(1)} triệu`;
+  return `${m.toLocaleString('vi-VN', { maximumFractionDigits: 6 })} triệu`;
 };
 
 /* ============================================================================
@@ -368,20 +368,11 @@ export function evaluateLogisticsMission(
     (metrics.score === null ? 'Đây là số liệu tạm tính. ' + audit.errors.join(' ') : delta.detail);
   const criteria: MissionCriterionAudit[] = [
     {
-      id: 'CRIT_CAPACITY',
-      label: 'Hạng mục 3/4 — Tự kiểm soát tải trọng vật lý',
-      status: loadStatus(totals.afternoonTons),
-      summary: !totals.afternoonTons ? 'Chưa sử dụng xe chiều. Chưa đủ dữ liệu đánh giá.'
-        : `Xe chiều chở ${totals.afternoonTons}/${fleetCapacity} tấn. Không quá tải.` +
-          (totals.afternoonTons < smallestTrip ? ' Hãy tận dụng thêm chỗ trống trên xe.' : ''),
-      detail: `Kho và bãi giữ ${totals.nextDayTons} tấn. Điều kiện bảo quản được đánh giá riêng.`,
-    },
-    {
       id: 'CRIT_BUFFERING',
       label: 'Hạng mục 1/4 — Kho đệm cấp đông & Bảo toàn nhiệt độ',
       status: spoilageDamageVnd ? 'FAIL' : lotCBufferedProperly ? 'PASS' : 'PARTIAL',
       summary: `Kho HP nhận ${lotCInColdStorage}/10 tấn lô C. Tổng khối lượng hỏng là ${spoiledTons}/${totalTons} tấn.`,
-      detail: vehicleAudits.flatMap(row => row.storageIssues).join(' ') || 'Hàng đã phân bổ đáp ứng điều kiện bảo quản.',
+      detail: vehicleAudits.flatMap(row => row.storageIssues).join(' ') || (totals.afternoonTons + totals.nextDayTons > 0 ? 'Hàng đã phân bổ đáp ứng điều kiện bảo quản.' : 'Chưa có hàng được phân bổ để đánh giá điều kiện bảo quản.'),
     },
     {
       id: 'CRIT_DAMAGE_MATH',
@@ -389,7 +380,16 @@ export function evaluateLogisticsMission(
       status: isOptimal ? 'PASS' : balanced && !overloadViolationsCount &&
         audit.totalCostVnd <= aiPlan.totalCostVnd ? 'PARTIAL' : 'FAIL',
       summary: `Tổng chi phí ${formatMillion(audit.totalCostVnd)} đồng, gồm vận hành và thiệt hại. ` + financialSummary,
-      detail: lossDetails.join(' ') || 'Không phát sinh thiệt hại trên phần hàng đã phân bổ.',
+      detail: lossDetails.join(' ') || (totals.afternoonTons + totals.nextDayTons > 0 ? 'Không phát sinh thiệt hại trên phần hàng đã phân bổ.' : 'Chưa có hàng được phân bổ để đánh giá thiệt hại.'),
+    },
+    {
+      id: 'CRIT_CAPACITY',
+      label: 'Hạng mục 3/4 — Tự kiểm soát tải trọng vật lý',
+      status: loadStatus(totals.afternoonTons),
+      summary: !totals.afternoonTons ? 'Chưa sử dụng xe chiều. Chưa đủ dữ liệu đánh giá.'
+        : `Xe chiều chở ${totals.afternoonTons}/${fleetCapacity} tấn. Không quá tải.` +
+          (totals.afternoonTons < smallestTrip ? ' Hãy tận dụng thêm chỗ trống trên xe.' : ''),
+      detail: `Kho và bãi giữ ${totals.nextDayTons} tấn. Điều kiện bảo quản được đánh giá riêng.`,
     },
     {
       id: 'CRIT_AI_TRAP',
@@ -408,7 +408,7 @@ export function evaluateLogisticsMission(
       ...item, status: 'FAIL', summary: 'Tạm tính trên phần hàng đã xếp. ' + financialSummary,
     };
     if (audit.errors.length && item.id === 'CRIT_BUFFERING' && !metrics.spoiledTons) {
-      return { ...item, status: 'PARTIAL' };
+      return { ...item, status: totals.afternoonTons + totals.nextDayTons > 0 ? 'PARTIAL' : 'UNOBSERVED' };
     }
     return item;
   });

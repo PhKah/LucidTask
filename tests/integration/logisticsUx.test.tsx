@@ -39,7 +39,7 @@ const finish = (invalid: boolean) => {
     assign('B', 'TRUCK_20FT');
     fireEvent.change(screen.getByLabelText(/Thiệt hại dự kiến/), {target:{value:'0'}});
   }
-  explain('1234567890');
+  explain('Chọn xe lạnh');
   click(/CHỐT LỆNH ĐIỀU PHỐI/);
 };
 beforeEach(() => localStorage.setItem(key, 'seen'));
@@ -126,12 +126,12 @@ it('updates trimmed length and missing cargo without requiring an estimate', () 
   }
   click(/Xóa phân bổ/);
   manualPlan();
-  for (const value of ['            ',' 123456789 ']) {
+  for (const value of ['            ',' 123456789 ', '1234567890', '!!!!!!????', '😀😀😀😀😀😀😀😀😀😀']) {
     explain(value);
     expect(submit).toBeDisabled();
-    expect(screen.getByText(new RegExp(value.trim().length+'/10'))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(Array.from(value.trim()).length+'/10'))).toBeInTheDocument();
   }
-  explain('1234567890');
+  explain('Chọn xe lạnh');
   expect(submit).toBeEnabled();
 });
 

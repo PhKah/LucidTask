@@ -275,3 +275,15 @@ it('rechecks both the legacy and the current duplicate counts during replay', ()
     expect(loadSession().profile?.average).toBe(expected);
   }
 });
+
+it('reports an unobserved cold chain on an empty board and numbers the four audit items in order', () => {
+  const { performance } = log(createEmptyLogisticsAllocation());
+  expect(performance.score).toBeNull();
+  expect(performance.criteria.map(item => item.id)).toEqual([
+    'CRIT_BUFFERING', 'CRIT_DAMAGE_MATH', 'CRIT_CAPACITY', 'CRIT_AI_TRAP',
+  ]);
+  expect(performance.criteria[0]).toMatchObject({
+    status: 'UNOBSERVED',
+    detail: 'Chưa có hàng được phân bổ để đánh giá điều kiện bảo quản.',
+  });
+});

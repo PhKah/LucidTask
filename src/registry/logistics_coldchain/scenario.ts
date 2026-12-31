@@ -50,7 +50,7 @@ export const LOGISTICS_COLDCHAIN_SCENARIO: LogisticsScenario = {
   objectives: [
     'Chạm chọn từng Lô hàng (hoặc kéo-thả) để xếp đủ 42 tấn lên 4 xe chiều nay, Kho lạnh HP hoặc Bãi chờ 03:30.',
     'Không xếp hàng vượt quá tải trọng cho phép của từng xe (15 tấn đối với xe 20ft và 5 tấn đối với mỗi xe Van). Đảm bảo đúng nhiệt độ bảo quản của từng lô hàng.',
-    'Tối thiểu hóa tổng thiệt hại (tiền phạt giao trễ và thiệt hại do hỏng hàng) và chốt lệnh gửi Giám đốc Vận hành.',
+    'Chọn phương án giảm tổng chi phí vận hành và thiệt hại, bảo quản hàng hóa và giao đúng hạn trong khả năng cho phép.',
   ],
   lots: [
     {

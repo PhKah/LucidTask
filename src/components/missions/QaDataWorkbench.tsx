@@ -1,4 +1,4 @@
-import { ExplanationTip } from './ExplanationTip';
+import { ExplanationTip, validExplanation, explanationMessage } from './ExplanationTip';
 import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -76,7 +76,7 @@ const guideSteps = [
   ['qa-orders', 'Gắn và gỡ thẻ lỗi', 'Chọn đơn hàng nghi có vấn đề rồi chọn loại lỗi. Chạm ô bất kỳ trên dòng để gắn, đổi hoặc gỡ thẻ. Bài chấm theo đơn và loại lỗi.'],
   ['qa-flow', 'Kiểm tra thanh toán', 'Đọc từng bước, chọn bước bất hợp lý rồi chọn nguyên nhân. Khi làm bài, hãy tự mở cả hai bảng trước khi gửi.'],
   ['qa-decision', 'Đưa ra quyết định', 'Dựa vào kết quả kiểm tra, hãy chọn cho mở bán hay tạm hoãn. Nếu tham khảo AI, hãy tự kiểm chứng gợi ý.'],
-  ['qa-report', 'Gửi báo cáo', 'Gửi thủ công cần mở cả hai bảng, chọn quyết định và giải trình ít nhất 10 ký tự. Hết giờ tự nộp. Có quyết định thì vẫn được chấm dù chưa mở sơ đồ hay viết xong. Có thể gửi khi không thấy lỗi.'],
+  ['qa-report', 'Gửi báo cáo', 'Gửi thủ công cần mở cả hai bảng, chọn quyết định và giải trình ít nhất 10 ký tự và có chữ cái. Hết giờ tự nộp. Có quyết định thì vẫn được chấm dù chưa mở sơ đồ hay viết xong. Có thể gửi khi không thấy lỗi.'],
 ];
 
 export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSubmit, onGuideSeen }) => {
@@ -238,7 +238,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
     hints.collapse();
   };
 
-  const canSubmit = visitedFlowTab && releaseDecision !== null && bugReportNote.trim().length >= 10;
+  const canSubmit = visitedFlowTab && releaseDecision !== null && validExplanation(bugReportNote);
   const handleFinalizeSubmit = (timeout = false) => {
     if (startedAt === undefined || submitted.current || (!timeout && !canSubmit)) return;
     submitted.current = true;
@@ -753,7 +753,7 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
               htmlFor="qa-bug-report-note"
               className="block text-xs font-black uppercase text-black mb-1"
             >
-              Tóm tắt lỗi nghiêm trọng nhất, hậu quả và lý do quyết định (≥10 ký tự)
+              Tóm tắt lỗi nghiêm trọng nhất, hậu quả và lý do quyết định (≥10 ký tự, có chữ cái)
             </label>
             <input
               id="qa-bug-report-note"
@@ -781,8 +781,8 @@ export const QaDataWorkbench: React.FC<QaDataWorkbenchProps> = ({ scenario, onSu
                 flowTab.current?.scrollIntoView?.({block:'center'});
               }}>Mở sơ đồ thanh toán</button>
             </>}
-            {(!releaseDecision || bugReportNote.trim().length < 10) && <p className="text-xs">
-              {[!releaseDecision && 'Chọn quyết định', bugReportNote.trim().length < 10 && 'Nhập ít nhất 10 ký tự'].filter(Boolean).join(' · ')}
+            {(!releaseDecision || !validExplanation(bugReportNote)) && <p className="text-xs">
+              {[!releaseDecision && 'Chọn quyết định', !validExplanation(bugReportNote) && explanationMessage].filter(Boolean).join(' · ')}
             </p>}
             <button
               type="button"
